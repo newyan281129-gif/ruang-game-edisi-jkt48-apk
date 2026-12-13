@@ -1,0 +1,1799 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Ruang Game Edisi JKT48 (by:kyn)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      max-width: 100vw;
+      height: 100dvh;
+      min-height: 100dvh;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      color: #ffffff;
+      background: #070510;
+      user-select: none;
+    }
+
+    /* Background Album Musik & Overlay Neon Jelas */
+    #album-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background-size: cover;
+      background-position: center;
+      transition: background-image 0.5s ease, opacity 0.4s ease;
+      opacity: 0.72;
+      filter: blur(0px) saturate(1.2) brightness(0.9);
+      transform: scale(1.02);
+    }
+    #neon-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: radial-gradient(circle at 20% 15%, rgba(244, 63, 94, 0.14), transparent 50%),
+                  radial-gradient(circle at 80% 85%, rgba(34, 211, 238, 0.14), transparent 52%),
+                  linear-gradient(180deg, rgba(7, 5, 16, 0.25), rgba(7, 5, 16, 0.48));
+    }
+
+    /* Kartu Kaca Tipis Transparan Bertema Neon Glasses */
+    .glass-card {
+      background: rgba(12, 16, 30, 0.14);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.22), inset 0 0 8px rgba(255, 255, 255, 0.05);
+    }
+    .neon-rose {
+      border-color: rgba(251, 113, 133, 0.55);
+      box-shadow: 0 0 12px rgba(244, 63, 94, 0.2), inset 0 0 8px rgba(251, 113, 133, 0.08);
+    }
+    .neon-cyan {
+      border-color: rgba(34, 211, 238, 0.55);
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.2), inset 0 0 8px rgba(34, 211, 238, 0.08);
+    }
+    .neon-amber {
+      border-color: rgba(251, 191, 36, 0.55);
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.2), inset 0 0 8px rgba(251, 191, 36, 0.08);
+    }
+
+    /* Mini Notification Tepat di Atas Kartu Pemain Bawah */
+    #mini-toast-dock {
+      position: fixed;
+      bottom: calc(64px + env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 90;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      pointer-events: none;
+      width: auto;
+      max-width: 92vw;
+    }
+    body.in-game-mode #mini-toast-dock {
+      bottom: 86px;
+      z-index: 45;
+    }
+    .mini-toast {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(12, 16, 30, 0.72);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(251, 113, 133, 0.55);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+      font-size: 9.5px;
+      font-weight: 700;
+      color: #ffffff;
+      white-space: nowrap;
+      animation: toastSlide 0.2s ease-out;
+    }
+    @keyframes toastSlide {
+      from { opacity: 0; transform: translateY(6px) scale(0.95); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Mode Layar Miring */
+    body.force-landscape #screen-arena {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 100dvh;
+      height: 100vw;
+      transform: translate(-50%, -50%) rotate(90deg);
+      z-index: 65;
+    }
+
+    /* Papan Ular Tangga Responsif 1-100 */
+    #snake-board-wrap {
+      position: relative;
+      width: min(calc(100vw - 14px), calc(100dvh - 210px), 520px);
+      height: min(calc(100vw - 14px), calc(100dvh - 210px), 520px);
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1.5px solid rgba(251, 113, 133, 0.65);
+      background: rgba(12, 16, 30, 0.22);
+    }
+    #snake-grid {
+      display: grid;
+      grid-template-columns: repeat(10, minmax(0, 1fr));
+      grid-template-rows: repeat(10, minmax(0, 1fr));
+      width: 100%;
+      height: 100%;
+    }
+    .snake-cell {
+      border: 0.6px solid rgba(255, 255, 255, 0.14);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 2px 3px;
+      font-size: clamp(8px, 2vw, 12px);
+      font-weight: 800;
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+    }
+    #snake-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 4;
+    }
+    .snake-token {
+      position: absolute;
+      z-index: 8;
+      width: 8.4%;
+      height: 8.4%;
+      border-radius: 999px;
+      transition: left 0.3s cubic-bezier(0.22, 1, 0.36, 1), top 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      transform: translate(-50%, -50%);
+      border: 2px solid #ffffff;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.7);
+      object-fit: cover;
+      object-position: top;
+    }
+
+    /* Papan Ludo 11x11 Full Screen Responsif */
+    #ludo-board-wrap {
+      position: relative;
+      width: min(calc(100vw - 8px), calc(100dvh - 108px), 620px);
+      height: min(calc(100vw - 8px), calc(100dvh - 108px), 620px);
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1.5px solid rgba(34, 211, 238, 0.65);
+      background: rgba(12, 16, 30, 0.24);
+    }
+    #ludo-grid {
+      display: grid;
+      grid-template-columns: repeat(11, minmax(0, 1fr));
+      grid-template-rows: repeat(11, minmax(0, 1fr));
+      width: 100%;
+      height: 100%;
+    }
+    .ludo-cell {
+      border: 0.6px solid rgba(255, 255, 255, 0.14);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(9px, 2.2vw, 13px);
+      font-weight: 800;
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+    }
+    .ludo-token {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      transition: left 0.28s ease, top 0.28s ease, width 0.2s ease, height 0.2s ease;
+      object-fit: cover;
+      object-position: top;
+      cursor: pointer;
+      z-index: 10;
+    }
+    /* Diperbesar agar mengisi tiap kotak markas sebelum keluar */
+    .ludo-token.in-base {
+      width: 16.4%;
+      height: 16.4%;
+      border-radius: 14px;
+      border: 2px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.72);
+    }
+    .ludo-token.on-track {
+      width: 8.4%;
+      height: 8.4%;
+      border-radius: 999px;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
+    }
+    .ludo-token.movable {
+      animation: pulseRing 0.85s infinite alternate;
+      z-index: 20;
+    }
+    @keyframes pulseRing {
+      from { transform: translate(-50%, -50%) scale(1); filter: brightness(1); }
+      to { transform: translate(-50%, -50%) scale(1.14); filter: brightness(1.22); }
+    }
+    /* Kartu Pemain & Bot di Atas & Bawah Papan (Agak Besar & Tidak Menutupi Papan) */
+    .arena-board-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      padding: 4px;
+    }
+    .arena-internal-bar {
+      position: relative;
+      z-index: 80;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      width: 100%;
+      max-width: 520px;
+      flex-shrink: 0;
+    }
+    .arena-strip-row {
+      position: relative;
+      z-index: 75;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      max-width: 520px;
+      flex-shrink: 0;
+    }
+    .corner-card {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      border-radius: 14px;
+      background: rgba(12, 16, 30, 0.28);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.3);
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .corner-card.is-turn {
+      border-color: #fb7185;
+      background: rgba(244, 63, 94, 0.24);
+      box-shadow: 0 0 16px rgba(251, 113, 133, 0.65);
+      transform: scale(1.04);
+    }
+    .corner-avatar-ring {
+      position: relative;
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .corner-card.is-turn .corner-avatar-ring::before {
+      content: "";
+      position: absolute;
+      inset: -2.5px;
+      border-radius: 999px;
+      background: conic-gradient(from 0deg, #fb7185, #22d3ee, #facc15, #fb7185);
+      animation: spinTurnRing 1.1s linear infinite;
+      z-index: 0;
+    }
+    @keyframes spinTurnRing {
+      to { transform: rotate(360deg); }
+    }
+    .corner-avatar-ring img {
+      position: relative;
+      z-index: 1;
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      object-fit: cover;
+      object-position: top;
+      border: 1.5px solid #ffffff;
+    }
+    .corner-dice-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 4px 7px;
+      margin-left: 2px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #f43f5e, #f59e0b);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 900;
+      border: 1px solid rgba(255, 255, 255, 0.7);
+      box-shadow: 0 0 12px rgba(244, 63, 94, 0.7);
+      animation: diceSpinPulse 0.9s ease-in-out infinite alternate;
+      cursor: pointer;
+    }
+    @keyframes diceSpinPulse {
+      from { transform: rotate(-5deg) scale(0.98); }
+      to { transform: rotate(5deg) scale(1.06); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Background Album Musik & Overlay Jelas -->
+  <div id="album-bg"></div>
+  <div id="neon-overlay"></div>
+
+  <!-- Mini Notifikasi Tepat di Atas Kartu Pemain Bawah -->
+  <div id="mini-toast-dock"></div>
+
+  <!-- =========================================================
+       1. LAYAR AWAL (WELCOME SCREEN)
+  ========================================================== -->
+  <section id="screen-welcome" class="relative z-20 w-full h-full flex flex-col justify-between items-center p-4 text-center">
+    <video id="welcome-video" autoplay loop muted playsinline class="fixed inset-0 w-full h-full object-cover opacity-80 -z-10">
+      <source src="https://files.catbox.moe/nt5xz1.mp4" type="video/mp4">
+    </video>
+    <div class="fixed inset-0 bg-gradient-to-b from-black/30 via-black/15 to-black/55 -z-10"></div>
+
+    <div class="w-full flex justify-between items-center pt-1">
+      <span class="px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase glass-card neon-rose text-rose-200">
+        BETA • EDISI JKT48
+      </span>
+      <label class="px-2.5 py-1 rounded-full text-[10px] font-semibold glass-card cursor-pointer hover:bg-white/10 transition">
+        🎬 Ganti Video
+        <input type="file" accept="video/*,image/*" class="hidden" onchange="changeWelcomeMedia(event)">
+      </label>
+    </div>
+
+    <div class="max-w-sm w-full glass-card neon-rose rounded-3xl p-4 sm:p-5 space-y-3">
+      <img src="https://files.catbox.moe/gs5yqb.jpg" alt="Logo JKT48" class="w-16 h-16 mx-auto rounded-2xl object-cover object-top border-2 border-rose-400 shadow-lg bg-zinc-900">
+      <div>
+        <h1 class="text-lg sm:text-xl font-black tracking-tight leading-snug text-white">
+          SELAMAT DATANG DI RUANG GAME EDISI JKT 48
+        </h1>
+        <p class="text-[11px] font-bold text-rose-300 mt-0.5">(by:kyn)</p>
+      </div>
+      <div class="p-2.5 rounded-2xl glass-card text-[11px] leading-relaxed text-slate-100">
+        maaf yah game ini masih dalam pengetesan dan belom 100% terbentuk jadi harap maklumi yah teman-teman
+      </div>
+      <button type="button" onclick="goFromWelcomeToLoginOrLobby()" class="w-full py-3 rounded-2xl font-extrabold text-sm tracking-wide bg-gradient-to-r from-rose-500/90 via-pink-500/90 to-rose-600/90 shadow-lg active:scale-95 transition">
+        MULAI SEKARANG →
+      </button>
+      <div class="grid grid-cols-2 gap-1.5 pt-0.5">
+        <button type="button" onclick="quickStartGame('snake')" class="py-2 rounded-xl glass-card neon-rose text-[10px] font-extrabold text-rose-200 active:scale-95 transition">
+          🐍 Main Ular Tangga
+        </button>
+        <button type="button" onclick="quickStartGame('ludo')" class="py-2 rounded-xl glass-card neon-cyan text-[10px] font-extrabold text-cyan-200 active:scale-95 transition">
+          🎲 Main Ludo 4P
+        </button>
+      </div>
+    </div>
+
+    <p class="text-[10px] font-semibold text-white/75">Ular Tangga • Ludo 4 Pemain • Musik Online • Mabar & Voice</p>
+  </section>
+
+  <!-- =========================================================
+       2. LAYAR LOGIN PROFIL PEMAIN
+  ========================================================== -->
+  <section id="screen-login" class="hidden relative z-20 w-full h-full flex flex-col justify-center items-center p-4">
+    <div class="max-w-sm w-full glass-card neon-cyan rounded-3xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-black text-white">Login Profil Mabar</h2>
+          <p class="text-[11px] text-slate-200">Biar teman tahu saat kamu masuk room</p>
+        </div>
+        <img id="login-preview-avatar" src="" alt="Avatar" class="w-11 h-11 rounded-2xl object-cover object-top border-2 border-cyan-400 shadow">
+      </div>
+
+      <div>
+        <label class="block text-[10px] font-bold uppercase tracking-wider text-cyan-300 mb-1">Nama Panggilanmu</label>
+        <input id="login-name-input" type="text" maxlength="16" placeholder="Contoh: Kyn / Nama Kamu..."
+               class="w-full px-3 py-2 rounded-xl bg-black/35 border border-white/20 text-xs font-semibold text-white focus:outline-none focus:border-cyan-400">
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-rose-300">Geser & Pilih Oshi (Logo Pemain)</span>
+          <span id="login-member-label" class="text-[10px] font-bold text-white/90">Member #1</span>
+        </div>
+        <div id="login-member-rail" class="flex gap-2 overflow-x-auto no-scrollbar py-1"></div>
+      </div>
+
+      <button type="button" onclick="submitLogin()" class="w-full py-2.5 rounded-2xl font-extrabold text-xs bg-gradient-to-r from-cyan-500/90 to-blue-600/90 shadow-lg active:scale-95 transition">
+        MASUK KE RUANG GAME
+      </button>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       3. LOBBY UTAMA
+  ========================================================== -->
+  <section id="screen-lobby" class="hidden relative z-20 w-full h-full flex flex-col justify-between p-3 overflow-y-auto no-scrollbar">
+    <div class="glass-card rounded-2xl p-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <img id="lobby-user-avatar" src="" class="w-9 h-9 rounded-xl object-cover object-top border border-rose-400 shrink-0" alt="User">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span id="lobby-user-name" class="text-xs font-extrabold truncate">Pemain</span>
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+          </div>
+          <p id="lobby-room-status" class="text-[10px] text-slate-200 truncate">Room: Solo / Belum Mabar</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" onclick="openChatDrawer()" class="px-2.5 py-1.5 rounded-xl glass-card neon-cyan text-[10px] font-bold flex items-center gap-1">
+          💬/🎙️ <span id="lobby-chat-badge" class="hidden px-1 rounded-full bg-rose-500 text-[9px]">!</span>
+        </button>
+        <button type="button" onclick="showScreen('screen-login')" class="px-2 py-1.5 rounded-xl glass-card text-[10px] font-bold text-slate-100">
+          ✏️ Profil
+        </button>
+      </div>
+    </div>
+
+    <div class="my-auto space-y-2.5 py-2">
+      <p class="text-[10px] font-extrabold uppercase tracking-widest text-center text-rose-200">Pilih Menu Ruang Game</p>
+
+      <div class="grid grid-cols-3 gap-2">
+        <button type="button" onclick="openGameSetup('snake')" class="glass-card neon-rose rounded-2xl p-3 flex flex-col items-center text-center gap-1.5 active:scale-95 transition">
+          <span class="text-2xl">🐍</span>
+          <span class="text-[11px] font-black leading-tight">ULAR TANGGA</span>
+          <span class="text-[9px] text-rose-200">100 Petak Ekstrem</span>
+        </button>
+
+        <button type="button" onclick="openGameSetup('ludo')" class="glass-card neon-cyan rounded-2xl p-3 flex flex-col items-center text-center gap-1.5 active:scale-95 transition">
+          <span class="text-2xl">🎲</span>
+          <span class="text-[11px] font-black leading-tight">LUDO DADU</span>
+          <span class="text-[9px] text-cyan-200">4 Pemain • 16 Member</span>
+        </button>
+
+        <button type="button" onclick="openMusicModal()" class="glass-card neon-amber rounded-2xl p-3 flex flex-col items-center text-center gap-1.5 active:scale-95 transition">
+          <span class="text-2xl">🎵</span>
+          <span class="text-[11px] font-black leading-tight">MUSIK</span>
+          <span id="lobby-music-sub" class="text-[9px] text-amber-200 truncate w-full">Cari Lagu & BG</span>
+        </button>
+      </div>
+
+      <div class="glass-card rounded-2xl p-3 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold text-white">🤝 Mabar Online (Undang & Kode Room)</span>
+          <span id="room-member-count" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/30 border border-rose-400/40">1 Pemain</span>
+        </div>
+
+        <div id="room-players-list" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5"></div>
+
+        <div class="grid grid-cols-3 gap-1.5">
+          <button type="button" onclick="createOnlineRoom()" class="py-2 px-2 rounded-xl bg-rose-500/80 hover:bg-rose-500 text-[10px] font-extrabold">
+            ➕ Buat Room
+          </button>
+          <button type="button" onclick="shareRoomWhatsApp()" class="py-2 px-2 rounded-xl bg-emerald-600/85 hover:bg-emerald-500 text-[10px] font-extrabold">
+            📲 Share WA
+          </button>
+          <button type="button" onclick="copyRoomLink()" class="py-2 px-2 rounded-xl bg-white/15 hover:bg-white/25 text-[10px] font-extrabold">
+            🔗 Salin Link
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <input id="join-room-input" type="text" maxlength="8" placeholder="Masukkan Kode Room..."
+                 class="w-0 flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-black/35 border border-white/20 text-xs uppercase font-bold tracking-wider text-white focus:outline-none focus:border-cyan-400">
+          <button type="button" onclick="joinRoomByCode()" class="px-3 py-1.5 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs shrink-0 active:scale-95">
+            Gabung
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div onclick="openMusicModal()" class="glass-card rounded-2xl px-3 py-2 flex items-center justify-between gap-2 cursor-pointer">
+      <div class="flex items-center gap-2 min-w-0">
+        <img id="mini-music-cover" src="https://placehold.co/80x80/f43f5e/ffffff?text=48" class="w-8 h-8 rounded-lg object-cover shrink-0" alt="Cover">
+        <div class="min-w-0">
+          <p id="mini-music-title" class="text-[11px] font-bold truncate">Belum ada lagu diputar</p>
+          <p id="mini-music-artist" class="text-[9px] text-slate-200 truncate">Ketuk untuk cari musik online</p>
+        </div>
+      </div>
+      <button type="button" onclick="event.stopPropagation(); togglePlayMusic()" id="mini-music-btn" class="w-8 h-8 rounded-full bg-rose-500 flex items-center justify-center text-xs font-bold shrink-0">
+        ▶
+      </button>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       4. PENGATURAN SEBELUM MAIN
+  ========================================================== -->
+  <section id="screen-setup" class="hidden relative z-20 w-full h-full flex flex-col justify-between p-3 overflow-y-auto no-scrollbar">
+    <div class="flex items-center justify-between glass-card rounded-2xl px-3 py-2">
+      <button type="button" onclick="showScreen('screen-lobby')" class="text-xs font-extrabold text-rose-300">← Kembali</button>
+      <span id="setup-title" class="text-xs font-black uppercase tracking-wider">Pengaturan Game</span>
+      <button type="button" onclick="openMusicModal()" class="text-xs font-bold text-amber-300">🎵 Musik</button>
+    </div>
+
+    <div id="setup-body" class="my-auto space-y-2.5 py-2"></div>
+
+    <button type="button" onclick="startSelectedGame()" class="w-full py-3 rounded-2xl font-black text-xs tracking-wider bg-gradient-to-r from-rose-500 to-pink-600 shadow-lg active:scale-95">
+      🚀 MULAI PERMAINAN
+    </button>
+  </section>
+
+  <!-- =========================================================
+       5. ARENA PERMAINAN (ULAR TANGGA & LUDO DADU)
+  ========================================================== -->
+  <section id="screen-arena" class="hidden relative z-30 w-full h-full flex flex-col justify-center items-center p-2">
+    <div class="arena-board-stack">
+      <!-- Baris Kontrol Dalam Game (Tanpa Bar Luar yang Boros Layar) -->
+      <div class="arena-internal-bar">
+        <button type="button" onclick="exitArenaToLobby()" class="px-2.5 py-1 rounded-xl glass-card text-[10px] font-extrabold shrink-0">🏠 Lobby</button>
+        <div class="text-center min-w-0 flex-1">
+          <span id="arena-game-label" class="text-[10px] font-black truncate">ULAR TANGGA JKT48</span>
+          <span class="text-[9px] text-rose-200 font-bold"> • <span id="arena-turn-label">Pemain 1</span></span>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" onclick="toggleScreenOrientationMode()" class="px-2 py-1 rounded-xl glass-card neon-cyan text-[10px] font-bold" title="Putar Layar">🔄</button>
+          <button type="button" onclick="openMusicModal()" class="px-2 py-1 rounded-xl glass-card neon-amber text-[10px] font-bold" title="Musik">🎵</button>
+          <button type="button" onclick="openChatDrawer()" class="px-2 py-1 rounded-xl glass-card neon-cyan text-[10px] font-bold relative" title="Chat & Voice">
+            💬/🎙️
+            <span id="arena-chat-dot" class="hidden absolute -top-1 -right-1 w-2 h-2 rounded-full bg-rose-500"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Baris Kartu Pemain & Bot di Atas Papan -->
+      <div id="arena-top-cards" class="arena-strip-row"></div>
+
+      <div id="snake-board-wrap" class="hidden">
+        <div id="snake-grid"></div>
+        <svg id="snake-svg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+        <div id="snake-tokens-layer"></div>
+      </div>
+
+      <div id="ludo-board-wrap" class="hidden">
+        <div id="ludo-grid"></div>
+        <div id="ludo-tokens-layer"></div>
+      </div>
+
+      <!-- Baris Kartu Pemain & Bot di Bawah Papan -->
+      <div id="arena-bottom-cards" class="arena-strip-row"></div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       MODAL MUSIK ONLINE
+  ========================================================== -->
+  <div id="modal-music" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-3">
+    <div class="w-full max-w-sm glass-card neon-amber rounded-3xl p-4 flex flex-col max-h-[82dvh]">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="text-sm font-black text-amber-300">🎵 Cari Musik Online</h3>
+        <button type="button" onclick="closeMusicModal()" class="w-7 h-7 rounded-full bg-white/10 text-xs font-bold">✕</button>
+      </div>
+      <p class="text-[10px] text-slate-200 mb-2">Foto album lagu yang diputar otomatis menjadi background game!</p>
+      <div class="flex gap-1.5 mb-2.5">
+        <input id="music-search-input" type="text" placeholder="Cari JKT48, Rapsodi, Heavy Rotation..."
+               onkeydown="if(event.key==='Enter') searchOnlineMusic()"
+               class="w-0 flex-1 min-w-0 px-3 py-2 rounded-xl bg-black/35 border border-white/20 text-xs text-white focus:outline-none focus:border-amber-400">
+        <button type="button" onclick="searchOnlineMusic()" class="px-3 py-2 rounded-xl bg-amber-400 text-slate-950 font-black text-xs shrink-0">Cari</button>
+      </div>
+      <div id="music-results-list" class="flex-1 overflow-y-auto space-y-1.5 no-scrollbar pr-0.5"></div>
+      <audio id="bg-audio-player" crossorigin="anonymous"></audio>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       DRAWER CHAT & VOICE NOTE MABAR
+  ========================================================== -->
+  <div id="modal-chat" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+    <div class="w-full max-w-sm glass-card neon-cyan rounded-3xl p-3.5 flex flex-col h-[70dvh]">
+      <div class="flex items-center justify-between pb-2 border-b border-white/15">
+        <div>
+          <h3 class="text-xs font-black text-cyan-300">💬 Chat & 🎙️ Voice Mabar</h3>
+          <p id="chat-room-subtitle" class="text-[9px] text-slate-200">Kirim teks atau pesan suara ke teman</p>
+        </div>
+        <button type="button" onclick="closeChatDrawer()" class="w-7 h-7 rounded-full bg-white/10 text-xs font-bold">✕</button>
+      </div>
+
+      <div class="flex gap-1 overflow-x-auto no-scrollbar py-1.5">
+        <button type="button" onclick="sendQuickChat('Gas mabar! 🔥')" class="px-2 py-1 rounded-full bg-white/10 text-[10px] whitespace-nowrap">Gas mabar! 🔥</button>
+        <button type="button" onclick="sendQuickChat('Waduh kena ular 😭')" class="px-2 py-1 rounded-full bg-white/10 text-[10px] whitespace-nowrap">Waduh kena ular 😭</button>
+        <button type="button" onclick="sendQuickChat('Dapat angka 6! 🎲')" class="px-2 py-1 rounded-full bg-white/10 text-[10px] whitespace-nowrap">Dapat angka 6! 🎲</button>
+        <button type="button" onclick="sendQuickChat('Mantap Oshi! ❤️')" class="px-2 py-1 rounded-full bg-white/10 text-[10px] whitespace-nowrap">Mantap Oshi! ❤️</button>
+      </div>
+
+      <div id="chat-messages-box" class="flex-1 overflow-y-auto space-y-2 py-2 no-scrollbar text-xs"></div>
+
+      <div class="flex items-center gap-1.5 pt-2 border-t border-white/15">
+        <button id="voice-rec-btn" type="button" onclick="toggleVoiceRecording()" class="px-2.5 py-2 rounded-xl bg-rose-500/80 hover:bg-rose-500 text-xs font-bold shrink-0" title="Rekam Voice">
+          🎙️
+        </button>
+        <input id="chat-text-input" type="text" placeholder="Ketik pesan..."
+               onkeydown="if(event.key==='Enter') sendTextChat()"
+               class="w-0 flex-1 min-w-0 px-3 py-2 rounded-xl bg-black/35 border border-white/20 text-xs text-white focus:outline-none focus:border-cyan-400">
+        <button type="button" onclick="sendTextChat()" class="px-3 py-2 rounded-xl bg-cyan-400 text-slate-950 font-black text-xs shrink-0">Kirim</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL PEMENANG
+  ========================================================== -->
+  <div id="modal-winner" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 text-center">
+    <div class="w-full max-w-xs glass-card neon-rose rounded-3xl p-5 space-y-3">
+      <div class="text-3xl">👑</div>
+      <img id="winner-avatar" src="" class="w-16 h-16 rounded-2xl mx-auto object-cover object-top border-2 border-amber-400 shadow-lg" alt="Winner">
+      <div>
+        <p class="text-[10px] font-bold uppercase tracking-widest text-amber-300">Pemenang Pertandingan</p>
+        <h3 id="winner-name" class="text-lg font-black text-white mt-0.5">Pemain 1</h3>
+      </div>
+      <div class="flex gap-2">
+        <button type="button" onclick="restartCurrentGame()" class="flex-1 py-2.5 rounded-xl bg-rose-500 font-extrabold text-xs">Main Lagi</button>
+        <button type="button" onclick="closeWinnerToLobby()" class="flex-1 py-2.5 rounded-xl bg-white/15 font-extrabold text-xs">Ke Lobby</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot, collection, addDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const memberPhotoUrls = [
+      "https://cdn.imagetourls.com/uploads/tyImg/8h4mMrn3.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/eRXUeU3U.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/EfJcG09l.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/wflLuler.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/vDpVY5R6.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/JnstrmIt.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/idNkJYuq.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/BdTmGYyl.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/14nRtWBNI.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/cObhMyVC.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/1af3w81vZ.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/6awbnWoJ.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/ZypYFLTP.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/VsnX9jD2.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/xSZiLY2u.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/ZgkmgqUv.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/14cCYR2t1.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/1eof7cvBq.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/PKjKhs1u.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/17xAREmeH.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/Nh3hDibY.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/KkhIFPsf.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/SIoOW6Zd.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/6lI1MMo0.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/J4opkUrT.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/PINn95Sy.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/Q3KNATr7.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/Dq7Sl36I.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/g6Nx6DpB.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/13RRLSj0T.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/yy6b380n.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/1cI2YjgCw.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/6rrydZDX.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/iZxNIulZ.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/cdZJLtiJ.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/ohwvUAIF.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/CyIEtjod.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/yIZfm167.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/iOqoJoqX.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/17zQWR0hR.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/h836CwjO.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/f1YKFYFq.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/17e37DjN8.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/lbCx0Wcx.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/126bdgfrh.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/YKsfTTRm.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/mngx9nlD.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/8gewuPtx.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/BKfCKXHK.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/8G64Ey90.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/wDjiENUt.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/19C9Yrbj2.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/FNi0YD7G.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/9kKz9nDA.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/GkdC33Cm.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/1drJS2OX0.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/XGyRvUzL.webp",
+      "https://cdn.imagetourls.com/uploads/tyImg/RONlDo5d.webp"
+    ];
+
+    const JKT48_MEMBERS = memberPhotoUrls.map((img, idx) => ({
+      name: `Member #${idx + 1}`,
+      img,
+      fallback: `https://placehold.co/120x120/be123c/ffffff?text=${encodeURIComponent('#' + (idx + 1))}`
+    }));
+
+    const state = {
+      user: { uid: 'local-' + Math.random().toString(36).slice(2, 8), name: '', memberIdx: 0, loggedIn: false },
+      roomCode: '',
+      roomPlayers: [],
+      knownPlayerIds: new Set(),
+      selectedGame: 'snake',
+      snakeMode: 'bot',
+      ludoHumans: 1,
+      ludoTeamMembers: [
+        [0, 1, 2, 3],
+        [4, 5, 6, 7],
+        [8, 9, 10, 11],
+        [12, 13, 14, 15]
+      ],
+      gameRunning: false,
+      isStepping: false,
+      turnIndex: 0,
+      lastDice: 0,
+      waitingMove: false,
+      snakePlayers: [],
+      ludoTeams: [],
+      isPlayingMusic: false,
+      currentTrack: null,
+      mediaRecorder: null,
+      audioChunks: [],
+      isRecording: false
+    };
+
+    let db = null, auth = null;
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'ruang-game-jkt48';
+    let unsubRoom = null, unsubChat = null;
+
+    async function initCloud() {
+      try {
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          const cfg = JSON.parse(__firebase_config);
+          const app = initializeApp(cfg);
+          auth = getAuth(app);
+          db = getFirestore(app);
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(auth);
+          }
+          if (auth.currentUser) state.user.uid = auth.currentUser.uid;
+        }
+      } catch (e) {}
+    }
+    initCloud();
+
+    // Mini notifikasi: maksimal 1 pesan aktif di atas kartu pemain bawah
+    window.showMiniToast = function(text, avatarUrl = null) {
+      if (/\bbot\b/i.test(text)) return;
+      const dock = document.getElementById('mini-toast-dock');
+      if (!dock) return;
+      dock.innerHTML = '';
+      const el = document.createElement('div');
+      el.className = 'mini-toast';
+      el.innerHTML = `${avatarUrl ? `<img src="${avatarUrl}" class="w-3.5 h-3.5 rounded-full object-cover object-top border border-rose-400">` : ''}<span>${text}</span>`;
+      dock.appendChild(el);
+      clearTimeout(dock._t);
+      dock._t = setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.2s';
+        setTimeout(() => el.remove(), 220);
+      }, 2200);
+    };
+
+    window.showScreen = function(id) {
+      ['screen-welcome', 'screen-login', 'screen-lobby', 'screen-setup', 'screen-arena'].forEach(s => {
+        document.getElementById(s).classList.add('hidden');
+      });
+      document.getElementById(id).classList.remove('hidden');
+      document.body.classList.toggle('in-game-mode', id === 'screen-arena');
+    };
+
+    window.toggleScreenOrientationMode = async function() {
+      const isForced = document.body.classList.toggle('force-landscape');
+      showMiniToast(isForced ? '🔄 Layar dimiringkan (ketuk 🔄 lagi untuk tegak)' : '📱 Layar tegak');
+    };
+
+    window.changeWelcomeMedia = function(ev) {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      const vid = document.getElementById('welcome-video');
+      vid.src = url;
+      vid.play().catch(() => {});
+      showMiniToast('Video latar diperbarui');
+    };
+
+    window.goFromWelcomeToLoginOrLobby = function() {
+      renderLoginMemberRail();
+      if (!state.user.loggedIn) {
+        showScreen('screen-login');
+      } else {
+        showScreen('screen-lobby');
+      }
+    };
+
+    window.quickStartGame = function(gameType) {
+      if (!state.user.loggedIn) {
+        const mem = JKT48_MEMBERS[state.user.memberIdx];
+        state.user.name = mem.name;
+        state.user.loggedIn = true;
+        document.getElementById('lobby-user-name').textContent = state.user.name;
+        const av = document.getElementById('lobby-user-avatar');
+        av.src = mem.img;
+        av.onerror = () => { av.src = mem.fallback; };
+        updateRoomPlayersUI();
+      }
+      state.selectedGame = gameType;
+      startSelectedGame();
+    };
+
+    function renderLoginMemberRail() {
+      const rail = document.getElementById('login-member-rail');
+      rail.innerHTML = '';
+      JKT48_MEMBERS.forEach((m, idx) => {
+        const active = idx === state.user.memberIdx;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `shrink-0 flex flex-col items-center p-1 rounded-xl border transition ${active ? 'border-cyan-400 bg-cyan-500/20 scale-105' : 'border-white/15 bg-black/25'}`;
+        btn.innerHTML = `
+          <img src="${m.img}" onerror="this.src='${m.fallback}'" class="w-11 h-11 rounded-lg object-cover object-top">
+          <span class="text-[9px] font-bold mt-0.5 truncate w-12 text-center">${m.name}</span>
+        `;
+        btn.onclick = () => {
+          state.user.memberIdx = idx;
+          document.getElementById('login-preview-avatar').src = m.img;
+          document.getElementById('login-member-label').textContent = m.name;
+          renderLoginMemberRail();
+        };
+        rail.appendChild(btn);
+      });
+      const sel = JKT48_MEMBERS[state.user.memberIdx];
+      const prev = document.getElementById('login-preview-avatar');
+      prev.src = sel.img;
+      prev.onerror = () => { prev.src = sel.fallback; };
+      document.getElementById('login-member-label').textContent = sel.name;
+    }
+
+    window.submitLogin = async function() {
+      const rawName = document.getElementById('login-name-input').value.trim();
+      const mem = JKT48_MEMBERS[state.user.memberIdx];
+      state.user.name = rawName || mem.name;
+      state.user.loggedIn = true;
+
+      document.getElementById('lobby-user-name').textContent = state.user.name;
+      const av = document.getElementById('lobby-user-avatar');
+      av.src = mem.img;
+      av.onerror = () => { av.src = mem.fallback; };
+
+      const urlRoom = new URLSearchParams(window.location.search).get('room');
+      if (urlRoom && !state.roomCode) {
+        document.getElementById('join-room-input').value = urlRoom.toUpperCase();
+        await joinRoomByCode();
+      } else {
+        updateRoomPlayersUI();
+      }
+      showMiniToast(`Selamat datang, ${state.user.name}!`, mem.img);
+      showScreen('screen-lobby');
+    };
+
+    function updateRoomPlayersUI() {
+      const list = document.getElementById('room-players-list');
+      const countEl = document.getElementById('room-member-count');
+      const statusEl = document.getElementById('lobby-room-status');
+
+      const players = state.roomPlayers.length ? state.roomPlayers : [{
+        uid: state.user.uid,
+        name: state.user.name || 'Kamu',
+        memberIdx: state.user.memberIdx
+      }];
+
+      countEl.textContent = `${players.length} Pemain`;
+      statusEl.textContent = state.roomCode ? `Kode Room: ${state.roomCode}` : 'Room: Solo / Belum Mabar';
+
+      list.innerHTML = players.map(p => {
+        const m = JKT48_MEMBERS[p.memberIdx || 0];
+        return `
+          <div class="shrink-0 flex items-center gap-1.5 px-2 py-1 rounded-xl glass-card">
+            <img src="${m.img}" onerror="this.src='${m.fallback}'" class="w-6 h-6 rounded-full object-cover object-top border border-rose-400">
+            <span class="text-[10px] font-bold">${p.name}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.createOnlineRoom = async function() {
+      if (!state.user.loggedIn) { showScreen('screen-login'); return; }
+      const code = Math.random().toString(36).substring(2, 7).toUpperCase();
+      state.roomCode = code;
+      const me = { uid: state.user.uid, name: state.user.name, memberIdx: state.user.memberIdx };
+      state.roomPlayers = [me];
+      state.knownPlayerIds = new Set([me.uid]);
+      updateRoomPlayersUI();
+
+      if (db) {
+        try {
+          const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+          await setDoc(roomRef, { code, hostUid: me.uid, players: [me], updatedAt: Date.now() });
+          listenToRoom(code);
+        } catch (e) {}
+      }
+      showMiniToast(`Room ${code} siap!`, JKT48_MEMBERS[me.memberIdx].img);
+    };
+
+    window.joinRoomByCode = async function() {
+      if (!state.user.loggedIn) { showScreen('screen-login'); return; }
+      const code = document.getElementById('join-room-input').value.trim().toUpperCase();
+      if (!code) { showMiniToast('Masukkan kode room dulu'); return; }
+      state.roomCode = code;
+      const me = { uid: state.user.uid, name: state.user.name, memberIdx: state.user.memberIdx };
+
+      if (db) {
+        try {
+          const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+          const snap = await getDoc(roomRef);
+          if (snap.exists()) {
+            const data = snap.data();
+            const existing = Array.isArray(data.players) ? data.players : [];
+            const filtered = existing.filter(p => p.uid !== me.uid);
+            filtered.push(me);
+            await updateDoc(roomRef, { players: filtered, updatedAt: Date.now() });
+          } else {
+            await setDoc(roomRef, { code, hostUid: me.uid, players: [me], updatedAt: Date.now() });
+          }
+          listenToRoom(code);
+        } catch (e) {}
+      } else {
+        state.roomPlayers = [me];
+        updateRoomPlayersUI();
+      }
+      showMiniToast(`Gabung ke Room ${code}`, JKT48_MEMBERS[me.memberIdx].img);
+    };
+
+    function listenToRoom(code) {
+      if (!db) return;
+      if (unsubRoom) unsubRoom();
+      if (unsubChat) unsubChat();
+
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+      unsubRoom = onSnapshot(roomRef, (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        const players = data.players || [];
+        players.forEach(p => {
+          if (!state.knownPlayerIds.has(p.uid)) {
+            state.knownPlayerIds.add(p.uid);
+            if (p.uid !== state.user.uid) {
+              const m = JKT48_MEMBERS[p.memberIdx || 0];
+              showMiniToast(`${p.name} bergabung!`, m.img);
+            }
+          }
+        });
+        state.roomPlayers = players;
+        updateRoomPlayersUI();
+
+        if (data.gameSync && data.gameSync.sender !== state.user.uid) {
+          applyRemoteGameSync(data.gameSync);
+        }
+      });
+
+      const chatCol = collection(db, 'artifacts', appId, 'public', 'data', `chat_${code}`);
+      unsubChat = onSnapshot(chatCol, (snap) => {
+        const msgs = [];
+        snap.forEach(d => msgs.push({ id: d.id, ...d.data() }));
+        msgs.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+        renderChatMessages(msgs);
+        const latest = msgs[msgs.length - 1];
+        if (latest && latest.senderUid !== state.user.uid && Date.now() - (latest.ts || 0) < 5000) {
+          const m = JKT48_MEMBERS[latest.memberIdx || 0];
+          showMiniToast(`${latest.senderName}: ${latest.type === 'voice' ? '🎙️ Voice' : latest.text}`, m.img);
+          document.getElementById('arena-chat-dot').classList.remove('hidden');
+        }
+      });
+    }
+
+    function getInviteLink() {
+      const url = new URL(window.location.href);
+      if (state.roomCode) url.searchParams.set('room', state.roomCode);
+      return url.toString();
+    }
+
+    window.shareRoomWhatsApp = async function() {
+      if (!state.roomCode) await createOnlineRoom();
+      const link = getInviteLink();
+      const msg = `Yuk mabar Ular Tangga & Ludo Edisi JKT48 bareng ${state.user.name}!\nKode Room: *${state.roomCode}*\nKlik link: ${link}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+    };
+
+    window.copyRoomLink = async function() {
+      if (!state.roomCode) await createOnlineRoom();
+      const link = getInviteLink();
+      const temp = document.createElement('textarea');
+      temp.value = `Kode Room: ${state.roomCode} | ${link}`;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      temp.remove();
+      showMiniToast(`Kode ${state.roomCode} disalin!`);
+    };
+
+    const localChatMessages = [];
+
+    window.openChatDrawer = function() {
+      document.getElementById('modal-chat').classList.remove('hidden');
+      document.getElementById('arena-chat-dot').classList.add('hidden');
+      document.getElementById('chat-room-subtitle').textContent = state.roomCode ? `Room Aktif: ${state.roomCode}` : 'Chat & Voice Lokal';
+      if (!db) renderChatMessages(localChatMessages);
+    };
+
+    window.closeChatDrawer = function() {
+      document.getElementById('modal-chat').classList.add('hidden');
+    };
+
+    window.sendQuickChat = function(txt) {
+      pushChatPayload({ type: 'text', text: txt });
+    };
+
+    window.sendTextChat = function() {
+      const inp = document.getElementById('chat-text-input');
+      const val = inp.value.trim();
+      if (!val) return;
+      inp.value = '';
+      pushChatPayload({ type: 'text', text: val });
+    };
+
+    async function pushChatPayload(payload) {
+      const msg = {
+        senderUid: state.user.uid,
+        senderName: state.user.name || 'Pemain',
+        memberIdx: state.user.memberIdx,
+        ts: Date.now(),
+        ...payload
+      };
+      if (db && state.roomCode) {
+        try {
+          const chatCol = collection(db, 'artifacts', appId, 'public', 'data', `chat_${state.roomCode}`);
+          await addDoc(chatCol, msg);
+        } catch (e) {}
+      } else {
+        localChatMessages.push(msg);
+        renderChatMessages(localChatMessages);
+      }
+    }
+
+    function renderChatMessages(msgs) {
+      const box = document.getElementById('chat-messages-box');
+      box.innerHTML = msgs.map(m => {
+        const isMe = m.senderUid === state.user.uid;
+        const mem = JKT48_MEMBERS[m.memberIdx || 0];
+        return `
+          <div class="flex items-start gap-2 ${isMe ? 'flex-row-reverse' : ''}">
+            <img src="${mem.img}" onerror="this.src='${mem.fallback}'" class="w-6 h-6 rounded-full object-cover object-top shrink-0 mt-0.5">
+            <div class="max-w-[78%] px-2.5 py-1.5 rounded-2xl ${isMe ? 'bg-cyan-500/30 border border-cyan-400/40' : 'glass-card'}">
+              <p class="text-[9px] font-bold text-rose-300 mb-0.5">${m.senderName}</p>
+              ${m.type === 'voice'
+                ? `<audio controls src="${m.audioData}" class="h-7 w-44"></audio>`
+                : `<p class="text-[11px] leading-snug break-words">${m.text}</p>`}
+            </div>
+          </div>
+        `;
+      }).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    window.toggleVoiceRecording = async function() {
+      const btn = document.getElementById('voice-rec-btn');
+      if (!state.isRecording) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          state.audioChunks = [];
+          state.mediaRecorder = new MediaRecorder(stream);
+          state.mediaRecorder.ondataavailable = e => state.audioChunks.push(e.data);
+          state.mediaRecorder.onstop = () => {
+            const blob = new Blob(state.audioChunks, { type: 'audio/webm' });
+            const reader = new FileReader();
+            reader.onloadend = () => {
+              pushChatPayload({ type: 'voice', audioData: reader.result });
+              showMiniToast('Pesan suara terkirim 🎙️');
+            };
+            reader.readAsDataURL(blob);
+            stream.getTracks().forEach(t => t.stop());
+          };
+          state.mediaRecorder.start();
+          state.isRecording = true;
+          btn.textContent = '⏹️';
+          btn.classList.add('animate-pulse');
+          showMiniToast('Merekam suara...');
+        } catch (err) {
+          showMiniToast('Izin mikrofon ditolak');
+        }
+      } else {
+        state.mediaRecorder?.stop();
+        state.isRecording = false;
+        btn.textContent = '🎙️';
+        btn.classList.remove('animate-pulse');
+      }
+    };
+
+    window.openMusicModal = function() {
+      document.getElementById('modal-music').classList.remove('hidden');
+      const list = document.getElementById('music-results-list');
+      if (!list.innerHTML.trim()) {
+        document.getElementById('music-search-input').value = 'JKT48';
+        searchOnlineMusic();
+      }
+    };
+
+    window.closeMusicModal = function() {
+      document.getElementById('modal-music').classList.add('hidden');
+    };
+
+    window.searchOnlineMusic = async function() {
+      const q = document.getElementById('music-search-input').value.trim() || 'JKT48';
+      const list = document.getElementById('music-results-list');
+      list.innerHTML = `<p class="text-center text-xs text-slate-200 py-4">Mencari "${q}"...</p>`;
+      try {
+        const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&limit=12`);
+        const json = await res.json();
+        const tracks = (json.results || []).filter(t => t.previewUrl);
+        if (!tracks.length) {
+          list.innerHTML = `<p class="text-center text-xs text-rose-300 py-4">Lagu tidak ditemukan.</p>`;
+          return;
+        }
+        list.innerHTML = '';
+        tracks.forEach(t => {
+          const cover = (t.artworkUrl100 || '').replace('100x100', '600x600');
+          const row = document.createElement('button');
+          row.type = 'button';
+          row.className = 'w-full flex items-center gap-2.5 p-2 rounded-xl glass-card hover:bg-white/10 text-left transition';
+          row.innerHTML = `
+            <img src="${t.artworkUrl100}" class="w-10 h-10 rounded-lg object-cover shrink-0">
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-bold truncate text-white">${t.trackName}</p>
+              <p class="text-[10px] text-slate-200 truncate">${t.artistName}</p>
+            </div>
+            <span class="text-xs font-black text-amber-300">▶</span>
+          `;
+          row.onclick = () => playSelectedTrack({ title: t.trackName, artist: t.artistName, url: t.previewUrl, cover });
+          list.appendChild(row);
+        });
+      } catch (e) {
+        list.innerHTML = `<p class="text-center text-xs text-rose-300 py-4">Gagal memuat pencarian musik.</p>`;
+      }
+    };
+
+    function playSelectedTrack(track) {
+      const audio = document.getElementById('bg-audio-player');
+      audio.src = track.url;
+      audio.loop = true;
+      audio.play().catch(() => {});
+      state.currentTrack = track;
+      state.isPlayingMusic = true;
+
+      document.getElementById('album-bg').style.backgroundImage = `url('${track.cover}')`;
+      document.getElementById('mini-music-cover').src = track.cover;
+      document.getElementById('mini-music-title').textContent = track.title;
+      document.getElementById('mini-music-artist').textContent = track.artist;
+      document.getElementById('lobby-music-sub').textContent = track.title;
+      document.getElementById('mini-music-btn').textContent = '⏸';
+
+      showMiniToast(`🎵 ${track.title}`, track.cover);
+      closeMusicModal();
+    }
+
+    window.togglePlayMusic = function() {
+      const audio = document.getElementById('bg-audio-player');
+      if (!state.currentTrack) { openMusicModal(); return; }
+      if (audio.paused) {
+        audio.play().catch(() => {});
+        document.getElementById('mini-music-btn').textContent = '⏸';
+      } else {
+        audio.pause();
+        document.getElementById('mini-music-btn').textContent = '▶';
+      }
+    };
+
+    window.openGameSetup = function(type) {
+      state.selectedGame = type;
+      const body = document.getElementById('setup-body');
+      document.getElementById('setup-title').textContent = type === 'snake' ? '🐍 Setup Ular Tangga' : '🎲 Setup Ludo 4 Pemain';
+
+      if (type === 'snake') {
+        body.innerHTML = `
+          <div class="glass-card rounded-2xl p-3 space-y-2.5">
+            <p class="text-xs font-extrabold text-rose-300">Pilih Lawan Ular Tangga</p>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" onclick="setSnakeMode('bot')" class="py-2 rounded-xl text-[10px] font-black border ${state.snakeMode==='bot'?'bg-rose-500 border-rose-300':'glass-card'}">🤖 Lawan Bot</button>
+              <button type="button" onclick="setSnakeMode('local2')" class="py-2 rounded-xl text-[10px] font-black border ${state.snakeMode==='local2'?'bg-rose-500 border-rose-300':'glass-card'}">👥 2 Pemain HP</button>
+              <button type="button" onclick="setSnakeMode('online')" class="py-2 rounded-xl text-[10px] font-black border ${state.snakeMode==='online'?'bg-rose-500 border-rose-300':'glass-card'}">🌐 Mabar Room</button>
+            </div>
+            <p class="text-[10px] text-slate-200">• Mulai dari petak 1 sampai 100. Tangga naik cepat, ular turun!</p>
+          </div>
+        `;
+      } else {
+        const teamColors = ['Tim Merah', 'Tim Biru', 'Tim Kuning', 'Tim Hijau'];
+        body.innerHTML = `
+          <div class="glass-card rounded-2xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-cyan-300">Jumlah Pemain Manusia (4 Tim)</span>
+              <button type="button" onclick="randomizeAllLudoMembers()" class="px-2 py-1 rounded-lg glass-card neon-amber text-[10px] font-bold">🔀 Acak 16 Member</button>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              ${[1, 2, 3, 4].map(n => `
+                <button type="button" onclick="setLudoHumans(${n})" class="py-1.5 rounded-xl text-[10px] font-black border ${state.ludoHumans===n?'bg-cyan-400 text-slate-950 border-cyan-200':'glass-card'}">
+                  ${n}P + ${4-n} Bot
+                </button>
+              `).join('')}
+            </div>
+          </div>
+          <div class="space-y-2 max-h-[46dvh] overflow-y-auto no-scrollbar">
+            ${[0, 1, 2, 3].map(tIdx => {
+              const isBot = tIdx >= state.ludoHumans;
+              const members = state.ludoTeamMembers[tIdx];
+              return `
+                <div class="glass-card rounded-2xl p-2.5">
+                  <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-[11px] font-black">${teamColors[tIdx]} ${isBot ? '(🤖 Bot)' : '(👤 Pemain)'}</span>
+                    <button type="button" onclick="randomizeOneLudoTeam(${tIdx})" class="text-[9px] font-bold text-rose-300">Ganti 4 Member ↻</button>
+                  </div>
+                  <div class="grid grid-cols-4 gap-1.5">
+                    ${members.map((mIdx, slot) => {
+                      const m = JKT48_MEMBERS[mIdx];
+                      return `
+                        <button type="button" onclick="cycleLudoSlotMember(${tIdx}, ${slot})" class="flex flex-col items-center p-1 rounded-xl glass-card active:scale-95">
+                          <img src="${m.img}" onerror="this.src='${m.fallback}'" class="w-10 h-10 rounded-lg object-cover object-top">
+                          <span class="text-[9px] font-bold truncate w-full text-center mt-0.5">${m.name}</span>
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+      showScreen('screen-setup');
+    };
+
+    window.setSnakeMode = function(m) {
+      state.snakeMode = m;
+      openGameSetup('snake');
+    };
+
+    window.setLudoHumans = function(n) {
+      state.ludoHumans = n;
+      openGameSetup('ludo');
+    };
+
+    window.cycleLudoSlotMember = function(teamIdx, slotIdx) {
+      const used = new Set(state.ludoTeamMembers.flat());
+      let next = (state.ludoTeamMembers[teamIdx][slotIdx] + 1) % JKT48_MEMBERS.length;
+      while (used.has(next)) next = (next + 1) % JKT48_MEMBERS.length;
+      state.ludoTeamMembers[teamIdx][slotIdx] = next;
+      openGameSetup('ludo');
+    };
+
+    window.randomizeOneLudoTeam = function(teamIdx) {
+      const used = new Set(state.ludoTeamMembers.flat());
+      state.ludoTeamMembers[teamIdx].forEach(m => used.delete(m));
+      const pool = JKT48_MEMBERS.map((_, i) => i).filter(i => !used.has(i)).sort(() => Math.random() - 0.5);
+      state.ludoTeamMembers[teamIdx] = pool.slice(0, 4);
+      openGameSetup('ludo');
+    };
+
+    window.randomizeAllLudoMembers = function() {
+      const pool = JKT48_MEMBERS.map((_, i) => i).sort(() => Math.random() - 0.5);
+      state.ludoTeamMembers = [pool.slice(0, 4), pool.slice(4, 8), pool.slice(8, 12), pool.slice(12, 16)];
+      openGameSetup('ludo');
+    };
+
+    // Ular Tangga 1..100 (1 di pojok kiri bawah, 100 di pojok kiri atas) - Mode Ekstrem
+    const LADDERS = { 2: 38, 7: 29, 14: 49, 21: 62, 31: 73, 44: 86, 56: 91, 68: 96 };
+    const SNAKES = { 99: 27, 94: 41, 87: 34, 79: 19, 66: 12, 53: 8, 43: 5, 24: 3 };
+
+    function cellToPercent(num) {
+      const idx = num - 1;
+      const rowFromBottom = Math.floor(idx / 10);
+      const colInRow = idx % 10;
+      const col = rowFromBottom % 2 === 0 ? colInRow : 9 - colInRow;
+      const rowFromTop = 9 - rowFromBottom;
+      return { x: (col + 0.5) * 10, y: (rowFromTop + 0.5) * 10 };
+    }
+
+    function initSnakeGame() {
+      document.getElementById('snake-board-wrap').classList.remove('hidden');
+      document.getElementById('ludo-board-wrap').classList.add('hidden');
+      document.getElementById('arena-game-label').textContent = '🐍 ULAR TANGGA JKT48 (1–100)';
+
+      const grid = document.getElementById('snake-grid');
+      grid.innerHTML = '';
+      for (let rFromTop = 0; rFromTop < 10; rFromTop++) {
+        const rFromBottom = 9 - rFromTop;
+        for (let c = 0; c < 10; c++) {
+          const colInRow = rFromBottom % 2 === 0 ? c : 9 - c;
+          const num = rFromBottom * 10 + colInRow + 1;
+          const cell = document.createElement('div');
+          const isLadder = LADDERS[num];
+          const isSnake = SNAKES[num];
+          cell.className = 'snake-cell';
+          cell.style.background = isLadder
+            ? 'rgba(16, 185, 129, 0.24)'
+            : isSnake
+              ? 'rgba(244, 63, 94, 0.24)'
+              : (num % 2 === 0 ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.16)');
+          const badge = isLadder ? '🚀' : isSnake ? '🐍' : num === 100 ? '👑' : num === 1 ? '🚩' : '';
+          cell.innerHTML = `<span>${num}</span><span class="self-end text-[10px]">${badge}</span>`;
+          grid.appendChild(cell);
+        }
+      }
+
+      const svg = document.getElementById('snake-svg');
+      svg.innerHTML = '';
+      Object.entries(LADDERS).forEach(([from, to]) => {
+        const a = cellToPercent(+from), b = cellToPercent(+to);
+        svg.innerHTML += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#34d399" stroke-width="1.6" stroke-dasharray="2.2,1.2" opacity="0.9"/>`;
+      });
+      Object.entries(SNAKES).forEach(([from, to]) => {
+        const a = cellToPercent(+from), b = cellToPercent(+to);
+        const cx = (a.x + b.x) / 2 + 8, cy = (a.y + b.y) / 2;
+        svg.innerHTML += `<path d="M ${a.x} ${a.y} Q ${cx} ${cy} ${b.x} ${b.y}" fill="none" stroke="#fb7185" stroke-width="1.8" opacity="0.9"/>`;
+      });
+
+      const p1Mem = state.user.memberIdx;
+      const botMem = (p1Mem + 1) % JKT48_MEMBERS.length;
+      if (state.snakeMode === 'online' && state.roomPlayers.length >= 2) {
+        state.snakePlayers = state.roomPlayers.slice(0, 4).map(rp => ({
+          name: rp.name, memberIdx: rp.memberIdx, pos: 1, isBot: false, uid: rp.uid
+        }));
+      } else if (state.snakeMode === 'local2') {
+        state.snakePlayers = [
+          { name: state.user.name || 'Pemain 1', memberIdx: p1Mem, pos: 1, isBot: false },
+          { name: JKT48_MEMBERS[botMem].name, memberIdx: botMem, pos: 1, isBot: false }
+        ];
+      } else {
+        state.snakePlayers = [
+          { name: state.user.name || 'Kamu', memberIdx: p1Mem, pos: 1, isBot: false },
+          { name: `Bot ${JKT48_MEMBERS[botMem].name}`, memberIdx: botMem, pos: 1, isBot: true }
+        ];
+      }
+
+      state.turnIndex = 0;
+      state.isStepping = false;
+      state.gameRunning = true;
+      renderSnakeTokens();
+      updateArenaHUD();
+    }
+
+    function renderSnakeTokens() {
+      const layer = document.getElementById('snake-tokens-layer');
+      layer.innerHTML = '';
+      state.snakePlayers.forEach((p, i) => {
+        const m = JKT48_MEMBERS[p.memberIdx];
+        const pt = cellToPercent(p.pos);
+        const offset = (i - (state.snakePlayers.length - 1) / 2) * 2.2;
+        const img = document.createElement('img');
+        img.src = m.img;
+        img.onerror = () => { img.src = m.fallback; };
+        img.className = 'snake-token';
+        img.style.left = `${pt.x + offset}%`;
+        img.style.top = `${pt.y + offset}%`;
+        layer.appendChild(img);
+      });
+    }
+
+    async function stepSnakeTurn(dice) {
+      state.isStepping = true;
+      const p = state.snakePlayers[state.turnIndex];
+      let target = p.pos + dice;
+      if (target > 100) target = 100 - (target - 100);
+      p.pos = target;
+      renderSnakeTokens();
+
+      await new Promise(r => setTimeout(r, 340));
+      if (LADDERS[p.pos]) {
+        p.pos = LADDERS[p.pos];
+        showMiniToast(`${p.name} naik tangga ke ${p.pos}! 🚀`);
+        renderSnakeTokens();
+      } else if (SNAKES[p.pos]) {
+        p.pos = SNAKES[p.pos];
+        showMiniToast(`${p.name} turun ular ke ${p.pos}! 🐍`);
+        renderSnakeTokens();
+      }
+
+      state.isStepping = false;
+
+      if (p.pos === 100) {
+        state.gameRunning = false;
+        showWinnerModal(p.name, JKT48_MEMBERS[p.memberIdx]);
+        return;
+      }
+
+      state.turnIndex = (state.turnIndex + 1) % state.snakePlayers.length;
+      updateArenaHUD();
+      syncOnlineIfNeeded();
+      maybeTriggerBotTurn();
+    }
+
+    // Ludo 4 Pemain 11x11
+    const LUDO_TRACK = [
+      [4,1],[4,2],[4,3],[4,4],
+      [3,4],[2,4],[1,4],[0,4],[0,5],[0,6],
+      [1,6],[2,6],[3,6],[4,6],
+      [4,7],[4,8],[4,9],[4,10],[5,10],[6,10],
+      [6,9],[6,8],[6,7],[6,6],
+      [7,6],[8,6],[9,6],[10,6],[10,5],[10,4],
+      [9,4],[8,4],[7,4],[6,4],
+      [6,3],[6,2],[6,1],[6,0],[5,0],[4,0]
+    ];
+    const LUDO_START_OFFSET = [0, 10, 20, 30];
+    const LUDO_SAFE_INDICES = new Set([0, 8, 10, 18, 20, 28, 30, 38]);
+    const LUDO_HOME_LANES = [
+      [[5,1],[5,2],[5,3],[5,4]],
+      [[1,5],[2,5],[3,5],[4,5]],
+      [[5,9],[5,8],[5,7],[5,6]],
+      [[9,5],[8,5],[7,5],[6,5]]
+    ];
+    const LUDO_BASE_SLOTS = [
+      [[1,1],[1,2],[2,1],[2,2]],
+      [[1,8],[1,9],[2,8],[2,9]],
+      [[8,8],[8,9],[9,8],[9,9]],
+      [[8,1],[8,2],[9,1],[9,2]]
+    ];
+    const TEAM_META = [
+      { name: 'Merah', color: 'rgba(244, 63, 94, 0.28)', border: '#fb7185' },
+      { name: 'Biru', color: 'rgba(56, 189, 248, 0.28)', border: '#38bdf8' },
+      { name: 'Kuning', color: 'rgba(250, 204, 21, 0.28)', border: '#facc15' },
+      { name: 'Hijau', color: 'rgba(52, 211, 153, 0.28)', border: '#34d399' }
+    ];
+
+    function initLudoGame() {
+      document.getElementById('snake-board-wrap').classList.add('hidden');
+      document.getElementById('ludo-board-wrap').classList.remove('hidden');
+      document.getElementById('arena-game-label').textContent = '🎲 LUDO DADU 4 PEMAIN';
+
+      const grid = document.getElementById('ludo-grid');
+      grid.innerHTML = '';
+      for (let r = 0; r < 11; r++) {
+        for (let c = 0; c < 11; c++) {
+          const cell = document.createElement('div');
+          cell.className = 'ludo-cell';
+          if (r <= 3 && c <= 3) cell.style.background = TEAM_META[0].color;
+          else if (r <= 3 && c >= 7) cell.style.background = TEAM_META[1].color;
+          else if (r >= 7 && c >= 7) cell.style.background = TEAM_META[2].color;
+          else if (r >= 7 && c <= 3) cell.style.background = TEAM_META[3].color;
+          else if (r >= 4 && r <= 6 && c >= 4 && c <= 6) {
+            cell.style.background = 'rgba(255, 255, 255, 0.16)';
+            if (r === 5 && c === 5) cell.textContent = '👑';
+          } else {
+            cell.style.background = 'rgba(255, 255, 255, 0.05)';
+          }
+          if (r === 5 && c >= 1 && c <= 4) cell.style.background = TEAM_META[0].color;
+          if (c === 5 && r >= 1 && r <= 4) cell.style.background = TEAM_META[1].color;
+          if (r === 5 && c >= 6 && c <= 9) cell.style.background = TEAM_META[2].color;
+          if (c === 5 && r >= 6 && r <= 9) cell.style.background = TEAM_META[3].color;
+
+          const trackIdx = LUDO_TRACK.findIndex(([tr, tc]) => tr === r && tc === c);
+          if (trackIdx !== -1 && LUDO_SAFE_INDICES.has(trackIdx)) {
+            cell.style.background = 'rgba(251, 191, 36, 0.24)';
+            cell.style.boxShadow = 'inset 0 0 0 1px rgba(251, 191, 36, 0.55)';
+            cell.textContent = '🛡️';
+          }
+
+          grid.appendChild(cell);
+        }
+      }
+
+      state.ludoTeams = [0, 1, 2, 3].map(tIdx => {
+        const isBot = tIdx >= state.ludoHumans;
+        const label = tIdx === 0
+          ? (state.user.name || 'Pemain 1')
+          : isBot
+            ? `Bot ${TEAM_META[tIdx].name}`
+            : `Pemain ${tIdx + 1}`;
+        return {
+          teamIdx: tIdx,
+          name: label,
+          isBot,
+          memberIdx: state.ludoTeamMembers[tIdx][0],
+          tokens: state.ludoTeamMembers[tIdx].map((mIdx, slot) => ({
+            slot,
+            memberIdx: mIdx,
+            steps: -1
+          }))
+        };
+      });
+
+      state.turnIndex = 0;
+      state.isStepping = false;
+      state.waitingMove = false;
+      state.gameRunning = true;
+      renderLudoTokens();
+      updateArenaHUD();
+    }
+
+    function getLudoTokenGridPos(teamIdx, token) {
+      if (token.steps === -1) {
+        const [r, c] = LUDO_BASE_SLOTS[teamIdx][token.slot];
+        return { r, c, inBase: true };
+      }
+      if (token.steps >= 40 && token.steps <= 43) {
+        const [r, c] = LUDO_HOME_LANES[teamIdx][token.steps - 40];
+        return { r, c, inBase: false };
+      }
+      if (token.steps >= 44) {
+        return { r: 5, c: 5, inBase: false };
+      }
+      const trackIdx = (LUDO_START_OFFSET[teamIdx] + token.steps) % LUDO_TRACK.length;
+      const [r, c] = LUDO_TRACK[trackIdx];
+      return { r, c, inBase: false };
+    }
+
+    function renderLudoTokens() {
+      const layer = document.getElementById('ludo-tokens-layer');
+      layer.innerHTML = '';
+      const activeTeam = state.ludoTeams[state.turnIndex];
+
+      state.ludoTeams.forEach(team => {
+        team.tokens.forEach(tok => {
+          const m = JKT48_MEMBERS[tok.memberIdx];
+          const pos = getLudoTokenGridPos(team.teamIdx, tok);
+          const canMove = state.waitingMove && team.teamIdx === activeTeam.teamIdx && canTokenMove(tok, state.lastDice);
+
+          const img = document.createElement('img');
+          img.src = m.img;
+          img.onerror = () => { img.src = m.fallback; };
+          img.className = `ludo-token ${pos.inBase ? 'in-base' : 'on-track'} ${canMove ? 'movable' : ''}`;
+          img.style.borderColor = TEAM_META[team.teamIdx].border;
+          img.style.left = `${((pos.c + 0.5) / 11) * 100}%`;
+          img.style.top = `${((pos.r + 0.5) / 11) * 100}%`;
+          img.onclick = () => {
+            if (canMove && !team.isBot) executeLudoMove(team.teamIdx, tok.slot);
+          };
+          layer.appendChild(img);
+        });
+      });
+    }
+
+    function canTokenMove(tok, dice) {
+      if (tok.steps === 44) return false;
+      if (tok.steps === -1) return dice === 6;
+      return tok.steps + dice <= 44;
+    }
+
+    function handleLudoAfterDice(dice) {
+      const team = state.ludoTeams[state.turnIndex];
+      const movable = team.tokens.filter(t => canTokenMove(t, dice));
+      if (!movable.length) {
+        showMiniToast(`${team.name} dapat ${dice}, belum bisa jalan`);
+        setTimeout(() => advanceLudoTurn(false), 500);
+        return;
+      }
+      state.waitingMove = true;
+      renderLudoTokens();
+      if (team.isBot || movable.length === 1) {
+        setTimeout(() => executeLudoMove(team.teamIdx, movable[0].slot), 380);
+      } else {
+        showMiniToast(`Pilih bidak ${team.name} yang berkedip!`);
+      }
+    }
+
+    function executeLudoMove(teamIdx, slot) {
+      if (state.isStepping) return;
+      state.isStepping = true;
+      const team = state.ludoTeams[teamIdx];
+      const tok = team.tokens[slot];
+      const dice = state.lastDice;
+      state.waitingMove = false;
+
+      if (tok.steps === -1 && dice === 6) {
+        tok.steps = 0;
+        showMiniToast(`${JKT48_MEMBERS[tok.memberIdx].name} keluar markas! 🚀`);
+      } else {
+        tok.steps += dice;
+      }
+
+      if (tok.steps >= 0 && tok.steps < 40) {
+        const myTrackIdx = (LUDO_START_OFFSET[teamIdx] + tok.steps) % LUDO_TRACK.length;
+        const isSafeCell = LUDO_SAFE_INDICES.has(myTrackIdx);
+        const myPos = getLudoTokenGridPos(teamIdx, tok);
+        state.ludoTeams.forEach(other => {
+          if (other.teamIdx === teamIdx || isSafeCell) return;
+          other.tokens.forEach(ot => {
+            if (ot.steps >= 0 && ot.steps < 40) {
+              const op = getLudoTokenGridPos(other.teamIdx, ot);
+              if (op.r === myPos.r && op.c === myPos.c) {
+                ot.steps = -1;
+                showMiniToast(`${JKT48_MEMBERS[tok.memberIdx].name} memulangkan lawan! 💥`);
+              }
+            }
+          });
+        });
+      }
+
+      renderLudoTokens();
+      state.isStepping = false;
+
+      if (team.tokens.every(t => t.steps === 44)) {
+        state.gameRunning = false;
+        showWinnerModal(team.name, JKT48_MEMBERS[team.memberIdx]);
+        return;
+      }
+
+      advanceLudoTurn(dice === 6);
+    }
+
+    function advanceLudoTurn(bonusTurn) {
+      if (!bonusTurn) {
+        state.turnIndex = (state.turnIndex + 1) % state.ludoTeams.length;
+      } else {
+        showMiniToast('Bonus lempar lagi (angka 6)! 🎲');
+      }
+      updateArenaHUD();
+      syncOnlineIfNeeded();
+      maybeTriggerBotTurn();
+    }
+
+    window.startSelectedGame = function() {
+      showScreen('screen-arena');
+      if (state.selectedGame === 'snake') initSnakeGame();
+      else initLudoGame();
+    };
+
+    window.restartCurrentGame = function() {
+      document.getElementById('modal-winner').classList.add('hidden');
+      startSelectedGame();
+    };
+
+    window.closeWinnerToLobby = function() {
+      document.getElementById('modal-winner').classList.add('hidden');
+      state.gameRunning = false;
+      showScreen('screen-lobby');
+    };
+
+    window.exitArenaToLobby = function() {
+      state.gameRunning = false;
+      state.isStepping = false;
+      state.waitingMove = false;
+      document.body.classList.remove('force-landscape');
+      showScreen('screen-lobby');
+    };
+
+    function getActivePlayersList() {
+      return state.selectedGame === 'snake' ? state.snakePlayers : state.ludoTeams;
+    }
+
+    function buildPlayerCardHtml(p, slotIdx, activeIdx) {
+      const isLudo = state.selectedGame === 'ludo';
+      const allInBase = isLudo ? p.tokens.every(t => t.steps === -1) : p.pos === 1;
+      const isTurn = slotIdx === activeIdx;
+      const m = JKT48_MEMBERS[p.memberIdx];
+      const sub = !isLudo
+        ? `Petak ${p.pos}`
+        : `${p.tokens.filter(t => t.steps === 44).length}/4`;
+
+      const diceDisabled = p.isBot || state.waitingMove || state.isStepping;
+      const diceHtml = isTurn
+        ? `<button type="button" onclick="handleRollDice()" ${diceDisabled ? 'disabled' : ''} class="corner-dice-btn ${diceDisabled ? 'opacity-65' : ''}" title="Lempar Dadu"><span>${state.lastDice || '🎲'}</span></button>`
+        : '';
+
+      return `
+        <div class="corner-card ${isTurn ? 'is-turn' : ''}" style="opacity: ${allInBase || isTurn ? '0.98' : '0.45'}">
+          <div class="corner-avatar-ring">
+            <img src="${m.img}" onerror="this.src='${m.fallback}'" alt="${p.name}">
+          </div>
+          <div class="min-w-0 leading-tight pr-0.5">
+            <p class="text-[10px] font-black truncate max-w-[64px]">${p.name}</p>
+            <p class="text-[8.5px] text-rose-200 font-bold truncate">${sub}</p>
+          </div>
+          ${diceHtml}
+        </div>
+      `;
+    }
+
+    function renderCornerPlayerCards(list, activeIdx) {
+      const topRow = document.getElementById('arena-top-cards');
+      const bottomRow = document.getElementById('arena-bottom-cards');
+      if (!topRow || !bottomRow) return;
+
+      const topCards = [];
+      const bottomCards = [];
+      list.forEach((p, idx) => {
+        if (idx < Math.ceil(list.length / 2)) topCards.push(buildPlayerCardHtml(p, idx, activeIdx));
+        else bottomCards.push(buildPlayerCardHtml(p, idx, activeIdx));
+      });
+
+      topRow.innerHTML = topCards.join('');
+      bottomRow.innerHTML = bottomCards.join('');
+    }
+
+    function updateArenaHUD() {
+      const list = getActivePlayersList();
+      const cur = list[state.turnIndex];
+      if (!cur) return;
+      document.getElementById('arena-turn-label').textContent = cur.name;
+
+      renderCornerPlayerCards(list, state.turnIndex);
+    }
+
+    window.handleRollDice = function(forcedByBot = false) {
+      if (!state.gameRunning || state.waitingMove || state.isStepping) return;
+      const list = getActivePlayersList();
+      const cur = list[state.turnIndex];
+      if (!cur || (cur.isBot && !forcedByBot)) return;
+
+      const dice = Math.floor(Math.random() * 6) + 1;
+      state.lastDice = dice;
+      updateArenaHUD();
+
+      if (state.selectedGame === 'snake') stepSnakeTurn(dice);
+      else handleLudoAfterDice(dice);
+    };
+
+    function maybeTriggerBotTurn() {
+      if (!state.gameRunning) return;
+      const list = getActivePlayersList();
+      const cur = list[state.turnIndex];
+      if (cur && cur.isBot) {
+        setTimeout(() => handleRollDice(true), 580);
+      }
+    }
+
+    function showWinnerModal(name, memberObj) {
+      document.getElementById('winner-name').textContent = name;
+      const av = document.getElementById('winner-avatar');
+      av.src = memberObj.img;
+      av.onerror = () => { av.src = memberObj.fallback; };
+      document.getElementById('modal-winner').classList.remove('hidden');
+    }
+
+    async function syncOnlineIfNeeded() {
+      if (!db || !state.roomCode) return;
+      try {
+        const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', state.roomCode);
+        await updateDoc(roomRef, {
+          gameSync: {
+            sender: state.user.uid,
+            game: state.selectedGame,
+            turnIndex: state.turnIndex,
+            snakePlayers: state.snakePlayers,
+            ludoTeams: state.ludoTeams,
+            ts: Date.now()
+          }
+        });
+      } catch (e) {}
+    }
+
+    function applyRemoteGameSync(sync) {
+      if (sync.game !== state.selectedGame) return;
+      state.turnIndex = sync.turnIndex;
+      if (sync.game === 'snake' && sync.snakePlayers) {
+        state.snakePlayers = sync.snakePlayers;
+        renderSnakeTokens();
+      } else if (sync.game === 'ludo' && sync.ludoTeams) {
+        state.ludoTeams = sync.ludoTeams;
+        renderLudoTokens();
+      }
+      updateArenaHUD();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      showScreen('screen-welcome');
+      renderLoginMemberRail();
+      updateRoomPlayersUI();
+      const urlRoom = new URLSearchParams(window.location.search).get('room');
+      if (urlRoom) {
+        document.getElementById('join-room-input').value = urlRoom.toUpperCase();
+      }
+    });
+  </script>
+</body>
+</html>
