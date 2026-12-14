@@ -652,7 +652,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, onSnapshot, collection, addDoc, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getDatabase, ref, get, onValue, push, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
     const memberPhotoUrls = [
       "https://cdn.imagetourls.com/uploads/tyImg/8h4mMrn3.webp",
@@ -724,6 +724,7 @@
     const state = {
       user: { uid: 'local-' + Math.random().toString(36).slice(2, 8), name: '', memberIdx: 0, loggedIn: false },
       roomCode: '',
+      roomHostUid: '',
       roomPlayers: [],
       knownPlayerIds: new Set(),
       lastShownWinnerUid: '',
@@ -756,12 +757,14 @@
     let unsubRoom = null, unsubChat = null;
 
     const firebaseConfig = {
-      apiKey: "AIzaSyCDFDowEWLFOjih1DyYjfsS28ZMEnYnd-E",
-      authDomain: "gelut-game.firebaseapp.com",
-      projectId: "gelut-game",
-      storageBucket: "gelut-game.firebasestorage.app",
-      messagingSenderId: "845180304656",
-      appId: "1:845180304656:web:7c641396674c3b361c7995"
+      apiKey: "AIzaSyATi-l-yskKVDXBrtXRd-IVJ1Voon1O8oA",
+      authDomain: "gelut-game-1b923.firebaseapp.com",
+      databaseURL: "https://gelut-game-1b923-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "gelut-game-1b923",
+      storageBucket: "gelut-game-1b923.firebasestorage.app",
+      messagingSenderId: "472126990279",
+      appId: "1:472126990279:web:1d65b9fcedb516b1905be2",
+      measurementId: "G-PE9CF9CM3H"
     };
 
     async function initCloud() {
@@ -770,7 +773,7 @@
         : firebaseConfig;
       const app = initializeApp(config);
       auth = getAuth(app);
-      db = getFirestore(app);
+      db = getDatabase(app);
       if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
         await signInWithCustomToken(auth, __initial_auth_token);
       } else {
@@ -788,7 +791,7 @@
 
     async function requireCloud() {
       if (!(await cloudReady) || !db || !auth?.currentUser) {
-        throw new Error('Firebase belum siap. Periksa koneksi dan pengaturan Firebase.');
+        throw new Error('Firebase belum siap. Periksa koneksi, Anonymous Authentication, dan Realtime Database Rules.');
       }
       return db;
     }
@@ -965,31 +968,31 @@
 
         for (let attempt = 0; attempt < 5 && !created; attempt++) {
           code = Math.random().toString(36).slice(2, 8).toUpperCase();
-          const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
-          created = await runTransaction(db, async transaction => {
-            const snap = await transaction.get(roomRef);
-            if (snap.exists()) return false;
-            transaction.set(roomRef, {
+          const roomRef = ref(db, `rooms/${code}`);
+          const result = await runTransaction(roomRef, room => {
+            if (room !== null) return;
+            return {
               code,
               hostUid: me.uid,
-              players: [me],
-              playerIds: [me.uid],
+              players: { [me.uid]: me },
+              playerIds: { [me.uid]: true },
               snakeOnline: {
                 positions: { [me.uid]: 1 },
                 turnUid: me.uid,
                 lastDice: 0,
-                winnerUid: null,
-                roundId: null,
+                winnerUid: '',
+                roundId: '',
                 started: false
               },
               updatedAt: Date.now()
-            });
-            return true;
+            };
           });
+          created = result.committed;
         }
 
         if (!created) throw new Error('Tidak berhasil membuat room. Coba lagi.');
         state.roomCode = code;
+        state.roomHostUid = me.uid;
         state.onlineRoundId = '';
         state.lastShownWinnerUid = '';
         state.roomPlayers = [me];
@@ -1010,44 +1013,31 @@
       try {
         await requireCloud();
         const me = { uid: state.user.uid, name: state.user.name, memberIdx: state.user.memberIdx };
-        const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
-        await runTransaction(db, async transaction => {
-          const snap = await transaction.get(roomRef);
-          if (!snap.exists()) throw new Error('Room tidak ditemukan.');
-          const data = snap.data();
-          if (!Array.isArray(data.playerIds) || !data.snakeOnline) {
-            throw new Error('Room ini dibuat dengan versi lama. Buat room baru untuk mabar.');
-          }
-          const players = Array.isArray(data.players) ? data.players : [];
-          const existingPlayer = players.some(player => player.uid === me.uid);
-          const playerIds = data.playerIds;
-          const snakeOnline = data.snakeOnline;
-
-          if (snakeOnline.started && !existingPlayer) {
-            throw new Error('Permainan sudah dimulai; room tidak menerima pemain baru.');
-          }
-          if (!existingPlayer && players.length >= 4) {
-            throw new Error('Room sudah penuh (maksimal 4 pemain).');
-          }
-
-          if (!existingPlayer) {
-            const nextPlayers = [...players, me];
-            transaction.update(roomRef, {
-              players: nextPlayers,
-              playerIds: [...playerIds, me.uid],
-              snakeOnline: {
-                ...snakeOnline,
-                positions: { ...snakeOnline.positions, [me.uid]: 1 }
-              },
-              updatedAt: Date.now()
-            });
-          }
+        const playerResult = await runTransaction(ref(db, `rooms/${code}/players/${me.uid}`), player => {
+          if (player) return me;
+          return me;
         });
+        if (!playerResult.committed || !playerResult.snapshot.exists()) {
+          showMiniToast('Room tidak ditemukan, penuh, atau permainan sudah dimulai.');
+          return;
+        }
+        const memberResult = await runTransaction(ref(db, `rooms/${code}/playerIds/${me.uid}`), isMember => {
+          if (isMember === true) return true;
+          return true;
+        });
+        if (!memberResult.committed || memberResult.snapshot.val() !== true) {
+          showMiniToast('Room sudah penuh, permainan dimulai, atau rules belum dipublikasikan.');
+          return;
+        }
 
         state.roomCode = code;
+        state.roomHostUid = '';
         state.onlineRoundId = '';
         state.lastShownWinnerUid = '';
         document.getElementById('join-room-input').value = code;
+        const roomSnapshot = await get(ref(db, `rooms/${code}`));
+        state.roomPlayers = playersFromRoom(roomSnapshot.val());
+        updateRoomPlayersUI();
         listenToRoom(code);
         showMiniToast(`Gabung ke Room ${code}`, JKT48_MEMBERS[me.memberIdx].img);
       } catch (error) {
@@ -1056,16 +1046,23 @@
       }
     };
 
+    function playersFromRoom(room) {
+      const players = room?.players || {};
+      const playerIds = Object.keys(room?.playerIds || players).sort();
+      return playerIds.filter(uid => players[uid]).map(uid => ({ ...players[uid], uid }));
+    }
+
     function listenToRoom(code) {
       if (!db) return;
       if (unsubRoom) unsubRoom();
       if (unsubChat) unsubChat();
 
-      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
-      unsubRoom = onSnapshot(roomRef, (snap) => {
-        if (!snap.exists()) return;
-        const data = snap.data();
-        const players = data.players || [];
+      const roomRef = ref(db, `rooms/${code}`);
+      unsubRoom = onValue(roomRef, snapshot => {
+        const data = snapshot.val();
+        if (!data) return;
+        state.roomHostUid = data.hostUid || '';
+        const players = playersFromRoom(data);
         players.forEach(p => {
           if (!state.knownPlayerIds.has(p.uid)) {
             state.knownPlayerIds.add(p.uid);
@@ -1119,10 +1116,9 @@
         showMiniToast('Koneksi room terputus. Periksa pengaturan Firebase.');
       });
 
-      const chatCol = collection(db, 'artifacts', appId, 'public', 'data', 'rooms', code, 'chat');
-      unsubChat = onSnapshot(chatCol, (snap) => {
-        const msgs = [];
-        snap.forEach(d => msgs.push({ id: d.id, ...d.data() }));
+      const chatRef = ref(db, `rooms/${code}/chat`);
+      unsubChat = onValue(chatRef, snapshot => {
+        const msgs = Object.entries(snapshot.val() || {}).map(([id, message]) => ({ id, ...message }));
         msgs.sort((a, b) => (a.ts || 0) - (b.ts || 0));
         renderChatMessages(msgs);
         const latest = msgs[msgs.length - 1];
@@ -1200,8 +1196,7 @@
       if (state.roomCode) {
         try {
           await requireCloud();
-          const chatCol = collection(db, 'artifacts', appId, 'public', 'data', 'rooms', state.roomCode, 'chat');
-          await addDoc(chatCol, msg);
+          await push(ref(db, `rooms/${state.roomCode}/chat`), msg);
         } catch (error) {
           console.error('Gagal mengirim chat:', error);
           showMiniToast('Pesan tidak terkirim.');
@@ -1809,35 +1804,21 @@
             return;
           }
 
-          const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', state.roomCode);
-          const result = await runTransaction(db, async transaction => {
-            const snap = await transaction.get(roomRef);
-            if (!snap.exists()) return { error: 'Room tidak ditemukan.' };
-            const room = snap.data();
-            const players = Array.isArray(room.players) ? room.players : [];
-            if (room.hostUid !== state.user.uid) {
-              return { error: 'Hanya pembuat room yang bisa memulai permainan.' };
-            }
-            if (players.length < 2) {
-              return { error: 'Menunggu minimal 2 pemain di room.' };
-            }
-
-            transaction.update(roomRef, {
-              snakeOnline: {
-                positions: Object.fromEntries(players.map(player => [player.uid, 1])),
-                turnUid: players[0].uid,
-                lastDice: 0,
-                winnerUid: null,
-                roundId: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-                started: true
-              },
-              updatedAt: Date.now()
-            });
-            return { started: true };
+          const playerIds = state.roomPlayers.map(player => player.uid).sort();
+          const result = await runTransaction(ref(db, `rooms/${state.roomCode}/snakeOnline`), game => {
+            if (state.roomHostUid !== state.user.uid || playerIds.length < 2) return;
+            return {
+              positions: Object.fromEntries(playerIds.map(uid => [uid, 1])),
+              turnUid: playerIds[0],
+              lastDice: 0,
+              winnerUid: '',
+              roundId: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+              started: true
+            };
           });
 
-          if (result.error) {
-            showMiniToast(result.error);
+          if (!result.committed) {
+            showMiniToast('Hanya host yang bisa mulai; pastikan minimal 2 pemain sudah masuk.');
             return;
           }
           state.lastShownWinnerUid = '';
@@ -1941,49 +1922,33 @@
       if (state.selectedGame === 'snake' && state.snakeMode === 'online') {
         try {
           await requireCloud();
-          const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', state.roomCode);
           const dice = Math.floor(Math.random() * 6) + 1;
-          const result = await runTransaction(db, async transaction => {
-            const snap = await transaction.get(roomRef);
-            if (!snap.exists()) return { error: 'Room tidak ditemukan.' };
-            const room = snap.data();
-            const players = Array.isArray(room.players) ? room.players : [];
-            const game = room.snakeOnline;
-            if (!game?.started || game.winnerUid) {
-              return { error: 'Permainan online belum dimulai atau sudah selesai.' };
-            }
-            if (game.turnUid !== state.user.uid) {
-              return { error: 'Belum giliranmu.' };
-            }
-            const playerIndex = players.findIndex(player => player.uid === state.user.uid);
-            if (playerIndex < 0 || players.length < 2) {
-              return { error: 'Pemain tidak lagi terdaftar di room.' };
-            }
+          const playerIds = state.roomPlayers.map(player => player.uid).sort();
+          const result = await runTransaction(ref(db, `rooms/${state.roomCode}/snakeOnline`), game => {
+            if (!game?.started || game.winnerUid) return;
+            if (game.turnUid !== state.user.uid) return;
+            const playerIndex = playerIds.indexOf(state.user.uid);
+            if (playerIndex < 0 || playerIds.length < 2) return;
 
             let position = (game.positions?.[state.user.uid] || 1) + dice;
             if (position > 100) position = 100 - (position - 100);
             position = LADDERS[position] || SNAKES[position] || position;
             const winnerUid = position === 100 ? state.user.uid : null;
-            const nextPlayer = players[(playerIndex + 1) % players.length];
-
-            transaction.update(roomRef, {
-              snakeOnline: {
-                ...game,
-                positions: { ...game.positions, [state.user.uid]: position },
-                turnUid: nextPlayer.uid,
-                lastDice: dice,
-                winnerUid
-              },
-              updatedAt: Date.now()
-            });
-            return { dice };
+            const nextPlayerUid = playerIds[(playerIndex + 1) % playerIds.length];
+            return {
+              ...game,
+              positions: { ...game.positions, [state.user.uid]: position },
+              turnUid: nextPlayerUid,
+              lastDice: dice,
+              winnerUid: winnerUid || ''
+            };
           });
 
-          if (result.error) {
-            showMiniToast(result.error);
+          if (!result.committed) {
+            showMiniToast('Belum giliranmu, atau permainan belum siap.');
             return;
           }
-          showMiniToast(`Dadu ${result.dice}`);
+          showMiniToast(`Dadu ${dice}`);
         } catch (error) {
           console.error('Gagal mengirim langkah online:', error);
           showMiniToast(error.message || 'Gagal mengirim langkah online.');
