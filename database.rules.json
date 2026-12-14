@@ -12,18 +12,18 @@
         },
         "players": {
           "$uid": {
-            ".write": "auth != null && auth.uid == $uid && root.child('rooms').child($roomCode).exists() && (data.exists() && root.child('rooms').child($roomCode).child('playerIds').child($uid).val() == true || !root.child('rooms').child($roomCode).child('snakeOnline').child('started').val() && !data.exists() && root.child('rooms').child($roomCode).child('playerIds').numChildren() < 4)",
+            ".write": "auth != null && auth.uid == $uid && root.child('rooms').child($roomCode).exists() && (data.exists() && root.child('rooms').child($roomCode).child('playerIds').child($uid).val() == true || root.child('rooms').child($roomCode).child('snakeOnline').child('started').val() != true && !data.exists() && root.child('rooms').child($roomCode).child('playerIds').numChildren() < 4)",
             ".validate": "newData.hasChildren(['uid', 'name', 'memberIdx']) && newData.child('uid').val() == $uid && newData.child('name').isString() && newData.child('name').val().length <= 16 && newData.child('memberIdx').isNumber() && newData.child('memberIdx').val() >= 0 && newData.child('memberIdx').val() < 56"
           }
         },
         "playerIds": {
           "$uid": {
-            ".write": "auth != null && auth.uid == $uid && root.child('rooms').child($roomCode).exists() && root.child('rooms').child($roomCode).child('players').child($uid).exists() && (data.exists() && newData.val() == true || !root.child('rooms').child($roomCode).child('snakeOnline').child('started').val() && root.child('rooms').child($roomCode).child('playerIds').numChildren() < 4)",
+            ".write": "auth != null && auth.uid == $uid && root.child('rooms').child($roomCode).exists() && root.child('rooms').child($roomCode).child('players').child($uid).exists() && (data.exists() && newData.val() == true || root.child('rooms').child($roomCode).child('snakeOnline').child('started').val() != true && root.child('rooms').child($roomCode).child('playerIds').numChildren() < 4)",
             ".validate": "newData.val() == true"
           }
         },
         "snakeOnline": {
-          ".write": "auth != null && (root.child('rooms').child($roomCode).child('hostUid').val() == auth.uid && (!data.child('started').val() || data.child('winnerUid').val() != '') || data.child('started').val() == true && data.child('winnerUid').val() == '' && data.child('turnUid').val() == auth.uid)",
+          ".write": "auth != null && (root.child('rooms').child($roomCode).child('hostUid').val() == auth.uid && (data.child('started').val() != true || data.child('winnerUid').val() != '') || data.child('started').val() == true && data.child('winnerUid').val() == '' && data.child('turnUid').val() == auth.uid)",
           ".validate": "newData.hasChildren(['positions', 'turnUid', 'lastDice', 'winnerUid', 'roundId', 'started']) && newData.child('turnUid').isString() && root.child('rooms').child($roomCode).child('playerIds').child(newData.child('turnUid').val()).val() == true && newData.child('lastDice').isNumber() && newData.child('lastDice').val() >= 0 && newData.child('lastDice').val() <= 6 && newData.child('winnerUid').isString() && (newData.child('winnerUid').val() == '' || newData.child('positions').child(newData.child('winnerUid').val()).val() == 100) && newData.child('roundId').isString() && newData.child('started').isBoolean()",
           "positions": {
             "$uid": {
