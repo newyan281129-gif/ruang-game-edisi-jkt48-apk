@@ -652,7 +652,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot, collection, addDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getFirestore, doc, onSnapshot, collection, addDoc, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const memberPhotoUrls = [
       "https://cdn.imagetourls.com/uploads/tyImg/8h4mMrn3.webp",
@@ -726,6 +726,8 @@
       roomCode: '',
       roomPlayers: [],
       knownPlayerIds: new Set(),
+      lastShownWinnerUid: '',
+      onlineRoundId: '',
       selectedGame: 'snake',
       snakeMode: 'bot',
       ludoHumans: 1,
@@ -753,23 +755,53 @@
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'ruang-game-jkt48';
     let unsubRoom = null, unsubChat = null;
 
+    const firebaseConfig = {
+      apiKey: "AIzaSyCDFDowEWLFOjih1DyYjfsS28ZMEnYnd-E",
+      authDomain: "gelut-game.firebaseapp.com",
+      projectId: "gelut-game",
+      storageBucket: "gelut-game.firebasestorage.app",
+      messagingSenderId: "845180304656",
+      appId: "1:845180304656:web:7c641396674c3b361c7995"
+    };
+
     async function initCloud() {
-      try {
-        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-          const cfg = JSON.parse(__firebase_config);
-          const app = initializeApp(cfg);
-          auth = getAuth(app);
-          db = getFirestore(app);
-          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-            await signInWithCustomToken(auth, __initial_auth_token);
-          } else {
-            await signInAnonymously(auth);
-          }
-          if (auth.currentUser) state.user.uid = auth.currentUser.uid;
-        }
-      } catch (e) {}
+      const config = typeof __firebase_config !== 'undefined' && __firebase_config
+        ? JSON.parse(__firebase_config)
+        : firebaseConfig;
+      const app = initializeApp(config);
+      auth = getAuth(app);
+      db = getFirestore(app);
+      if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+        await signInWithCustomToken(auth, __initial_auth_token);
+      } else {
+        await signInAnonymously(auth);
+      }
+      if (!auth.currentUser) throw new Error('Autentikasi Firebase belum siap.');
+      state.user.uid = auth.currentUser.uid;
+      return true;
     }
-    initCloud();
+
+    const cloudReady = initCloud().catch(error => {
+      console.error('Gagal menghubungkan Firebase:', error);
+      return false;
+    });
+
+    async function requireCloud() {
+      if (!(await cloudReady) || !db || !auth?.currentUser) {
+        throw new Error('Firebase belum siap. Periksa koneksi dan pengaturan Firebase.');
+      }
+      return db;
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      })[ch]);
+    }
 
     // Mini notifikasi: maksimal 1 pesan aktif di atas kartu pemain bawah
     window.showMiniToast = function(text, avatarUrl = null) {
@@ -779,7 +811,15 @@
       dock.innerHTML = '';
       const el = document.createElement('div');
       el.className = 'mini-toast';
-      el.innerHTML = `${avatarUrl ? `<img src="${avatarUrl}" class="w-3.5 h-3.5 rounded-full object-cover object-top border border-rose-400">` : ''}<span>${text}</span>`;
+      if (avatarUrl) {
+        const img = document.createElement('img');
+        img.src = avatarUrl;
+        img.className = 'w-3.5 h-3.5 rounded-full object-cover object-top border border-rose-400';
+        el.appendChild(img);
+      }
+      const label = document.createElement('span');
+      label.textContent = text;
+      el.appendChild(label);
       dock.appendChild(el);
       clearTimeout(dock._t);
       dock._t = setTimeout(() => {
@@ -899,63 +939,121 @@
       countEl.textContent = `${players.length} Pemain`;
       statusEl.textContent = state.roomCode ? `Kode Room: ${state.roomCode}` : 'Room: Solo / Belum Mabar';
 
-      list.innerHTML = players.map(p => {
+      list.replaceChildren(...players.map(p => {
         const m = JKT48_MEMBERS[p.memberIdx || 0];
-        return `
-          <div class="shrink-0 flex items-center gap-1.5 px-2 py-1 rounded-xl glass-card">
-            <img src="${m.img}" onerror="this.src='${m.fallback}'" class="w-6 h-6 rounded-full object-cover object-top border border-rose-400">
-            <span class="text-[10px] font-bold">${p.name}</span>
-          </div>
-        `;
-      }).join('');
+        const card = document.createElement('div');
+        card.className = 'shrink-0 flex items-center gap-1.5 px-2 py-1 rounded-xl glass-card';
+        const img = document.createElement('img');
+        img.src = m.img;
+        img.onerror = () => { img.src = m.fallback; };
+        img.className = 'w-6 h-6 rounded-full object-cover object-top border border-rose-400';
+        const name = document.createElement('span');
+        name.className = 'text-[10px] font-bold';
+        name.textContent = p.name || 'Pemain';
+        card.append(img, name);
+        return card;
+      }));
     }
 
     window.createOnlineRoom = async function() {
       if (!state.user.loggedIn) { showScreen('screen-login'); return; }
-      const code = Math.random().toString(36).substring(2, 7).toUpperCase();
-      state.roomCode = code;
-      const me = { uid: state.user.uid, name: state.user.name, memberIdx: state.user.memberIdx };
-      state.roomPlayers = [me];
-      state.knownPlayerIds = new Set([me.uid]);
-      updateRoomPlayersUI();
+      try {
+        await requireCloud();
+        const me = { uid: state.user.uid, name: state.user.name, memberIdx: state.user.memberIdx };
+        let code = '';
+        let created = false;
 
-      if (db) {
-        try {
+        for (let attempt = 0; attempt < 5 && !created; attempt++) {
+          code = Math.random().toString(36).slice(2, 8).toUpperCase();
           const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
-          await setDoc(roomRef, { code, hostUid: me.uid, players: [me], updatedAt: Date.now() });
-          listenToRoom(code);
-        } catch (e) {}
+          created = await runTransaction(db, async transaction => {
+            const snap = await transaction.get(roomRef);
+            if (snap.exists()) return false;
+            transaction.set(roomRef, {
+              code,
+              hostUid: me.uid,
+              players: [me],
+              playerIds: [me.uid],
+              snakeOnline: {
+                positions: { [me.uid]: 1 },
+                turnUid: me.uid,
+                lastDice: 0,
+                winnerUid: null,
+                roundId: null,
+                started: false
+              },
+              updatedAt: Date.now()
+            });
+            return true;
+          });
+        }
+
+        if (!created) throw new Error('Tidak berhasil membuat room. Coba lagi.');
+        state.roomCode = code;
+        state.onlineRoundId = '';
+        state.lastShownWinnerUid = '';
+        state.roomPlayers = [me];
+        state.knownPlayerIds = new Set([me.uid]);
+        updateRoomPlayersUI();
+        listenToRoom(code);
+        showMiniToast(`Room ${code} siap!`, JKT48_MEMBERS[me.memberIdx].img);
+      } catch (error) {
+        console.error('Gagal membuat room:', error);
+        showMiniToast(error.message || 'Gagal membuat room.');
       }
-      showMiniToast(`Room ${code} siap!`, JKT48_MEMBERS[me.memberIdx].img);
     };
 
     window.joinRoomByCode = async function() {
       if (!state.user.loggedIn) { showScreen('screen-login'); return; }
       const code = document.getElementById('join-room-input').value.trim().toUpperCase();
       if (!code) { showMiniToast('Masukkan kode room dulu'); return; }
-      state.roomCode = code;
-      const me = { uid: state.user.uid, name: state.user.name, memberIdx: state.user.memberIdx };
-
-      if (db) {
-        try {
-          const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
-          const snap = await getDoc(roomRef);
-          if (snap.exists()) {
-            const data = snap.data();
-            const existing = Array.isArray(data.players) ? data.players : [];
-            const filtered = existing.filter(p => p.uid !== me.uid);
-            filtered.push(me);
-            await updateDoc(roomRef, { players: filtered, updatedAt: Date.now() });
-          } else {
-            await setDoc(roomRef, { code, hostUid: me.uid, players: [me], updatedAt: Date.now() });
+      try {
+        await requireCloud();
+        const me = { uid: state.user.uid, name: state.user.name, memberIdx: state.user.memberIdx };
+        const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+        await runTransaction(db, async transaction => {
+          const snap = await transaction.get(roomRef);
+          if (!snap.exists()) throw new Error('Room tidak ditemukan.');
+          const data = snap.data();
+          if (!Array.isArray(data.playerIds) || !data.snakeOnline) {
+            throw new Error('Room ini dibuat dengan versi lama. Buat room baru untuk mabar.');
           }
-          listenToRoom(code);
-        } catch (e) {}
-      } else {
-        state.roomPlayers = [me];
-        updateRoomPlayersUI();
+          const players = Array.isArray(data.players) ? data.players : [];
+          const existingPlayer = players.some(player => player.uid === me.uid);
+          const playerIds = data.playerIds;
+          const snakeOnline = data.snakeOnline;
+
+          if (snakeOnline.started && !existingPlayer) {
+            throw new Error('Permainan sudah dimulai; room tidak menerima pemain baru.');
+          }
+          if (!existingPlayer && players.length >= 4) {
+            throw new Error('Room sudah penuh (maksimal 4 pemain).');
+          }
+
+          if (!existingPlayer) {
+            const nextPlayers = [...players, me];
+            transaction.update(roomRef, {
+              players: nextPlayers,
+              playerIds: [...playerIds, me.uid],
+              snakeOnline: {
+                ...snakeOnline,
+                positions: { ...snakeOnline.positions, [me.uid]: 1 }
+              },
+              updatedAt: Date.now()
+            });
+          }
+        });
+
+        state.roomCode = code;
+        state.onlineRoundId = '';
+        state.lastShownWinnerUid = '';
+        document.getElementById('join-room-input').value = code;
+        listenToRoom(code);
+        showMiniToast(`Gabung ke Room ${code}`, JKT48_MEMBERS[me.memberIdx].img);
+      } catch (error) {
+        console.error('Gagal bergabung ke room:', error);
+        showMiniToast(error.message || 'Gagal bergabung ke room.');
       }
-      showMiniToast(`Gabung ke Room ${code}`, JKT48_MEMBERS[me.memberIdx].img);
     };
 
     function listenToRoom(code) {
@@ -980,12 +1078,48 @@
         state.roomPlayers = players;
         updateRoomPlayersUI();
 
-        if (data.gameSync && data.gameSync.sender !== state.user.uid) {
-          applyRemoteGameSync(data.gameSync);
+        const onlineGame = data.snakeOnline;
+        if (onlineGame?.started) {
+          const isNewRound = onlineGame.roundId && onlineGame.roundId !== state.onlineRoundId;
+          state.onlineRoundId = onlineGame.roundId || state.onlineRoundId;
+          state.selectedGame = 'snake';
+          state.snakeMode = 'online';
+          if (isNewRound && !onlineGame.winnerUid) {
+            showScreen('screen-arena');
+            initSnakeGame();
+          }
+          state.snakePlayers = players.map(player => ({
+            name: player.name,
+            memberIdx: player.memberIdx || 0,
+            pos: Math.max(1, onlineGame.positions?.[player.uid] || 1),
+            isBot: false,
+            uid: player.uid
+          }));
+          const turnIndex = players.findIndex(player => player.uid === onlineGame.turnUid);
+          state.turnIndex = turnIndex >= 0 ? turnIndex : 0;
+          state.lastDice = onlineGame.lastDice || 0;
+          renderSnakeTokens();
+          updateArenaHUD();
+
+          if (onlineGame.winnerUid) {
+            state.gameRunning = false;
+            if (state.lastShownWinnerUid !== onlineGame.winnerUid) {
+              state.lastShownWinnerUid = onlineGame.winnerUid;
+              const winner = players.find(player => player.uid === onlineGame.winnerUid);
+              if (winner) showWinnerModal(winner.name, JKT48_MEMBERS[winner.memberIdx || 0]);
+            }
+          } else {
+            state.lastShownWinnerUid = '';
+          }
+          return;
         }
+
+      }, error => {
+        console.error('Gagal memantau room:', error);
+        showMiniToast('Koneksi room terputus. Periksa pengaturan Firebase.');
       });
 
-      const chatCol = collection(db, 'artifacts', appId, 'public', 'data', `chat_${code}`);
+      const chatCol = collection(db, 'artifacts', appId, 'public', 'data', 'rooms', code, 'chat');
       unsubChat = onSnapshot(chatCol, (snap) => {
         const msgs = [];
         snap.forEach(d => msgs.push({ id: d.id, ...d.data() }));
@@ -997,6 +1131,9 @@
           showMiniToast(`${latest.senderName}: ${latest.type === 'voice' ? '🎙️ Voice' : latest.text}`, m.img);
           document.getElementById('arena-chat-dot').classList.remove('hidden');
         }
+      }, error => {
+        console.error('Gagal memantau chat:', error);
+        showMiniToast('Chat tidak dapat dimuat.');
       });
     }
 
@@ -1008,6 +1145,7 @@
 
     window.shareRoomWhatsApp = async function() {
       if (!state.roomCode) await createOnlineRoom();
+      if (!state.roomCode) return;
       const link = getInviteLink();
       const msg = `Yuk mabar Ular Tangga & Ludo Edisi JKT48 bareng ${state.user.name}!\nKode Room: *${state.roomCode}*\nKlik link: ${link}`;
       window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
@@ -1015,6 +1153,7 @@
 
     window.copyRoomLink = async function() {
       if (!state.roomCode) await createOnlineRoom();
+      if (!state.roomCode) return;
       const link = getInviteLink();
       const temp = document.createElement('textarea');
       temp.value = `Kode Room: ${state.roomCode} | ${link}`;
@@ -1058,11 +1197,15 @@
         ts: Date.now(),
         ...payload
       };
-      if (db && state.roomCode) {
+      if (state.roomCode) {
         try {
-          const chatCol = collection(db, 'artifacts', appId, 'public', 'data', `chat_${state.roomCode}`);
+          await requireCloud();
+          const chatCol = collection(db, 'artifacts', appId, 'public', 'data', 'rooms', state.roomCode, 'chat');
           await addDoc(chatCol, msg);
-        } catch (e) {}
+        } catch (error) {
+          console.error('Gagal mengirim chat:', error);
+          showMiniToast('Pesan tidak terkirim.');
+        }
       } else {
         localChatMessages.push(msg);
         renderChatMessages(localChatMessages);
@@ -1071,21 +1214,38 @@
 
     function renderChatMessages(msgs) {
       const box = document.getElementById('chat-messages-box');
-      box.innerHTML = msgs.map(m => {
+      box.replaceChildren(...msgs.map(m => {
         const isMe = m.senderUid === state.user.uid;
         const mem = JKT48_MEMBERS[m.memberIdx || 0];
-        return `
-          <div class="flex items-start gap-2 ${isMe ? 'flex-row-reverse' : ''}">
-            <img src="${mem.img}" onerror="this.src='${mem.fallback}'" class="w-6 h-6 rounded-full object-cover object-top shrink-0 mt-0.5">
-            <div class="max-w-[78%] px-2.5 py-1.5 rounded-2xl ${isMe ? 'bg-cyan-500/30 border border-cyan-400/40' : 'glass-card'}">
-              <p class="text-[9px] font-bold text-rose-300 mb-0.5">${m.senderName}</p>
-              ${m.type === 'voice'
-                ? `<audio controls src="${m.audioData}" class="h-7 w-44"></audio>`
-                : `<p class="text-[11px] leading-snug break-words">${m.text}</p>`}
-            </div>
-          </div>
-        `;
-      }).join('');
+        const row = document.createElement('div');
+        row.className = `flex items-start gap-2 ${isMe ? 'flex-row-reverse' : ''}`;
+        const img = document.createElement('img');
+        img.src = mem.img;
+        img.onerror = () => { img.src = mem.fallback; };
+        img.className = 'w-6 h-6 rounded-full object-cover object-top shrink-0 mt-0.5';
+        const content = document.createElement('div');
+        content.className = `max-w-[78%] px-2.5 py-1.5 rounded-2xl ${isMe ? 'bg-cyan-500/30 border border-cyan-400/40' : 'glass-card'}`;
+        const sender = document.createElement('p');
+        sender.className = 'text-[9px] font-bold text-rose-300 mb-0.5';
+        sender.textContent = m.senderName || 'Pemain';
+        content.appendChild(sender);
+        if (m.type === 'voice') {
+          const audio = document.createElement('audio');
+          audio.controls = true;
+          audio.className = 'h-7 w-44';
+          if (typeof m.audioData === 'string' && /^data:audio\/[a-z0-9.+-]+;base64,/i.test(m.audioData)) {
+            audio.src = m.audioData;
+          }
+          content.appendChild(audio);
+        } else {
+          const text = document.createElement('p');
+          text.className = 'text-[11px] leading-snug break-words';
+          text.textContent = m.text || '';
+          content.appendChild(text);
+        }
+        row.append(img, content);
+        return row;
+      }));
       box.scrollTop = box.scrollHeight;
     }
 
@@ -1419,7 +1579,6 @@
 
       state.turnIndex = (state.turnIndex + 1) % state.snakePlayers.length;
       updateArenaHUD();
-      syncOnlineIfNeeded();
       maybeTriggerBotTurn();
     }
 
@@ -1638,11 +1797,57 @@
         showMiniToast('Bonus lempar lagi (angka 6)! 🎲');
       }
       updateArenaHUD();
-      syncOnlineIfNeeded();
       maybeTriggerBotTurn();
     }
 
-    window.startSelectedGame = function() {
+    window.startSelectedGame = async function() {
+      if (state.selectedGame === 'snake' && state.snakeMode === 'online') {
+        try {
+          await requireCloud();
+          if (!state.roomCode) {
+            showMiniToast('Buat atau gabung ke room terlebih dahulu.');
+            return;
+          }
+
+          const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', state.roomCode);
+          const result = await runTransaction(db, async transaction => {
+            const snap = await transaction.get(roomRef);
+            if (!snap.exists()) return { error: 'Room tidak ditemukan.' };
+            const room = snap.data();
+            const players = Array.isArray(room.players) ? room.players : [];
+            if (room.hostUid !== state.user.uid) {
+              return { error: 'Hanya pembuat room yang bisa memulai permainan.' };
+            }
+            if (players.length < 2) {
+              return { error: 'Menunggu minimal 2 pemain di room.' };
+            }
+
+            transaction.update(roomRef, {
+              snakeOnline: {
+                positions: Object.fromEntries(players.map(player => [player.uid, 1])),
+                turnUid: players[0].uid,
+                lastDice: 0,
+                winnerUid: null,
+                roundId: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+                started: true
+              },
+              updatedAt: Date.now()
+            });
+            return { started: true };
+          });
+
+          if (result.error) {
+            showMiniToast(result.error);
+            return;
+          }
+          state.lastShownWinnerUid = '';
+        } catch (error) {
+          console.error('Gagal memulai permainan online:', error);
+          showMiniToast(error.message || 'Gagal memulai permainan online.');
+          return;
+        }
+      }
+
       showScreen('screen-arena');
       if (state.selectedGame === 'snake') initSnakeGame();
       else initLudoGame();
@@ -1680,7 +1885,10 @@
         ? `Petak ${p.pos}`
         : `${p.tokens.filter(t => t.steps === 44).length}/4`;
 
-      const diceDisabled = p.isBot || state.waitingMove || state.isStepping;
+      const onlineTurnBlocked = state.selectedGame === 'snake'
+        && state.snakeMode === 'online'
+        && p.uid !== state.user.uid;
+      const diceDisabled = p.isBot || onlineTurnBlocked || state.waitingMove || state.isStepping;
       const diceHtml = isTurn
         ? `<button type="button" onclick="handleRollDice()" ${diceDisabled ? 'disabled' : ''} class="corner-dice-btn ${diceDisabled ? 'opacity-65' : ''}" title="Lempar Dadu"><span>${state.lastDice || '🎲'}</span></button>`
         : '';
@@ -1688,10 +1896,10 @@
       return `
         <div class="corner-card ${isTurn ? 'is-turn' : ''}" style="opacity: ${allInBase || isTurn ? '0.98' : '0.45'}">
           <div class="corner-avatar-ring">
-            <img src="${m.img}" onerror="this.src='${m.fallback}'" alt="${p.name}">
+            <img src="${m.img}" onerror="this.src='${m.fallback}'" alt="${escapeHtml(p.name)}">
           </div>
           <div class="min-w-0 leading-tight pr-0.5">
-            <p class="text-[10px] font-black truncate max-w-[64px]">${p.name}</p>
+              <p class="text-[10px] font-black truncate max-w-[64px]">${escapeHtml(p.name)}</p>
             <p class="text-[8.5px] text-rose-200 font-bold truncate">${sub}</p>
           </div>
           ${diceHtml}
@@ -1724,11 +1932,64 @@
       renderCornerPlayerCards(list, state.turnIndex);
     }
 
-    window.handleRollDice = function(forcedByBot = false) {
+    window.handleRollDice = async function(forcedByBot = false) {
       if (!state.gameRunning || state.waitingMove || state.isStepping) return;
       const list = getActivePlayersList();
       const cur = list[state.turnIndex];
       if (!cur || (cur.isBot && !forcedByBot)) return;
+
+      if (state.selectedGame === 'snake' && state.snakeMode === 'online') {
+        try {
+          await requireCloud();
+          const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', state.roomCode);
+          const dice = Math.floor(Math.random() * 6) + 1;
+          const result = await runTransaction(db, async transaction => {
+            const snap = await transaction.get(roomRef);
+            if (!snap.exists()) return { error: 'Room tidak ditemukan.' };
+            const room = snap.data();
+            const players = Array.isArray(room.players) ? room.players : [];
+            const game = room.snakeOnline;
+            if (!game?.started || game.winnerUid) {
+              return { error: 'Permainan online belum dimulai atau sudah selesai.' };
+            }
+            if (game.turnUid !== state.user.uid) {
+              return { error: 'Belum giliranmu.' };
+            }
+            const playerIndex = players.findIndex(player => player.uid === state.user.uid);
+            if (playerIndex < 0 || players.length < 2) {
+              return { error: 'Pemain tidak lagi terdaftar di room.' };
+            }
+
+            let position = (game.positions?.[state.user.uid] || 1) + dice;
+            if (position > 100) position = 100 - (position - 100);
+            position = LADDERS[position] || SNAKES[position] || position;
+            const winnerUid = position === 100 ? state.user.uid : null;
+            const nextPlayer = players[(playerIndex + 1) % players.length];
+
+            transaction.update(roomRef, {
+              snakeOnline: {
+                ...game,
+                positions: { ...game.positions, [state.user.uid]: position },
+                turnUid: nextPlayer.uid,
+                lastDice: dice,
+                winnerUid
+              },
+              updatedAt: Date.now()
+            });
+            return { dice };
+          });
+
+          if (result.error) {
+            showMiniToast(result.error);
+            return;
+          }
+          showMiniToast(`Dadu ${result.dice}`);
+        } catch (error) {
+          console.error('Gagal mengirim langkah online:', error);
+          showMiniToast(error.message || 'Gagal mengirim langkah online.');
+        }
+        return;
+      }
 
       const dice = Math.floor(Math.random() * 6) + 1;
       state.lastDice = dice;
@@ -1753,36 +2014,6 @@
       av.src = memberObj.img;
       av.onerror = () => { av.src = memberObj.fallback; };
       document.getElementById('modal-winner').classList.remove('hidden');
-    }
-
-    async function syncOnlineIfNeeded() {
-      if (!db || !state.roomCode) return;
-      try {
-        const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', state.roomCode);
-        await updateDoc(roomRef, {
-          gameSync: {
-            sender: state.user.uid,
-            game: state.selectedGame,
-            turnIndex: state.turnIndex,
-            snakePlayers: state.snakePlayers,
-            ludoTeams: state.ludoTeams,
-            ts: Date.now()
-          }
-        });
-      } catch (e) {}
-    }
-
-    function applyRemoteGameSync(sync) {
-      if (sync.game !== state.selectedGame) return;
-      state.turnIndex = sync.turnIndex;
-      if (sync.game === 'snake' && sync.snakePlayers) {
-        state.snakePlayers = sync.snakePlayers;
-        renderSnakeTokens();
-      } else if (sync.game === 'ludo' && sync.ludoTeams) {
-        state.ludoTeams = sync.ludoTeams;
-        renderLudoTokens();
-      }
-      updateArenaHUD();
     }
 
     window.addEventListener('DOMContentLoaded', () => {
