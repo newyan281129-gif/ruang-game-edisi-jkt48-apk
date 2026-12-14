@@ -6,7 +6,7 @@
       "$roomCode": {
         ".read": "auth != null",
         ".write": "auth != null && !data.exists() && newData.child('hostUid').val() == auth.uid",
-        ".validate": "newData.hasChildren(['code', 'hostUid', 'players', 'playerIds', 'snakeOnline', 'updatedAt']) && newData.child('code').val() == $roomCode && newData.child('playerIds').child(auth.uid).val() == true && newData.child('players').child(auth.uid).child('uid').val() == auth.uid",
+        ".validate": "newData.hasChildren(['code', 'hostUid', 'players', 'playerIds', 'snakeOnline', 'updatedAt']) && newData.child('code').val() == $roomCode && newData.child('playerIds').child(newData.child('hostUid').val()).val() == true && newData.child('players').child(newData.child('hostUid').val()).child('uid').val() == newData.child('hostUid').val()",
         "hostUid": {
           ".validate": "newData.val() == auth.uid"
         },
